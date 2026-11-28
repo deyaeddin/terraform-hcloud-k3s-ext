@@ -51,7 +51,10 @@ resource "hcloud_server" "master" {
   lifecycle {
     # user_data only runs on first boot. Without this, changing k3s_version or the extra
     # scripts would destroy and recreate the server. Upgrade k3s in place instead.
-    ignore_changes = [user_data]
+    # The inline network block has no ip/alias_ips, so the provider sees it as changed on
+    # every plan and detaches + reattaches the private NIC, which drops flannel's routes.
+    # The network is only meant to be attached at creation.
+    ignore_changes = [user_data, network]
   }
 }
 
@@ -78,6 +81,9 @@ resource "hcloud_server" "master_node" {
   firewall_ids = [var.hcloud_firewall_base_id, var.hcloud_firewall_k3s_master_id]
 
   lifecycle {
-    ignore_changes = [user_data]
+    # The inline network block has no ip/alias_ips, so the provider sees it as changed on
+    # every plan and detaches + reattaches the private NIC, which drops flannel's routes.
+    # The network is only meant to be attached at creation.
+    ignore_changes = [user_data, network]
   }
 }

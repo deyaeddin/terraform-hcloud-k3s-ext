@@ -33,6 +33,9 @@ resource "hcloud_server" "node" {
 
   lifecycle {
     # user_data only runs on first boot; don't recreate workers when it changes.
-    ignore_changes = [user_data]
+    # The inline network block has no ip/alias_ips, so the provider sees it as changed on
+    # every plan and detaches + reattaches the private NIC, which drops flannel's routes.
+    # The network is only meant to be attached at creation.
+    ignore_changes = [user_data, network]
   }
 }
