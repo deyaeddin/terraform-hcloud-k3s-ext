@@ -1,8 +1,8 @@
 module "k3s-ext" {
-  # The registry only has 0.0.1 (2021). Until a new release is published, use the repository:
+  # To try unreleased changes, point at the repository instead:
   # source = "git::https://github.com/deyaeddin/terraform-hcloud-k3s-ext.git?ref=<tag-or-branch>"
   source  = "deyaeddin/k3s-ext/hcloud"
-  version = "0.0.1"
+  version = "0.1.0"
 
   hcloud_token                 = "" // Hetzner Cloud API token (read/write)
   hcloud_masters_extra_scripts = []
