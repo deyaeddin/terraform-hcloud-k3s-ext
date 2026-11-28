@@ -7,28 +7,17 @@ spec:
     server: ${server}
     email: ${acme_email}
     privateKeySecretRef:
-      name: ${issuer_name}-key
+      name: ${issuer_name}-account-key
     solvers:
-      %{ if solver_type == "HTTP01" }
+%{ if solver_type == "HTTP01" ~}
       - http01:
           ingress:
-            class: nginx
-      %{ endif }
-      %{ if solver_type == "DNS01_CLOUDFLARE" }
+            ingressClassName: traefik
+%{ endif ~}
+%{ if solver_type == "DNS01_CLOUDFLARE" ~}
       - dns01:
           cloudflare:
-            email: ${cloudflare_email}
-            apiKeySecretRef:
-              name: ${dns_secret_name}
-              key: api-key
-      %{ endif }
-      %{ if solver_type == "DNS01_HETZNER" }
-      - dns01:
-          webhook:
-            solverName: hetzner
-            groupName: ${groupName}
-            config:
-              secretName: ${dns_secret_name}
-              zoneName: ${zoneName}
-              apiUrl: ${hetzner_api_url}
-      %{ endif }
+            apiTokenSecretRef:
+              name: ${cloudflare_secret}
+              key: api-token
+%{ endif ~}

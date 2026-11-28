@@ -22,7 +22,7 @@ variable "private_key_path" {
 
 variable "enable_apps" {
   type        = bool
-  description = "wither to enable deploying cert-manager, nginx-ingress-controller ...etc"
+  description = "Install cert-manager, external-dns (Cloudflare) and the default backend. On a new cluster they are installed by the apply after the one that creates it"
   default     = false
 }
 
@@ -139,49 +139,81 @@ variable "hcloud_node_extra_scripts" {
 
 # Apps
 variable "default_domain" {
-  description = "root domain for ingress default service"
+  description = "Root domain (a Cloudflare zone) for the default backend and external-dns, e.g. example.com. Required with enable_apps"
+  type        = string
+  default     = null
 }
 
-variable "default_backend_image_registry" {
-  description = "default backend image registry"
-  default     = "docker.io"
+variable "issuer_email" {
+  description = "Email for the Let's Encrypt account. Required with enable_apps"
+  type        = string
+  default     = null
 }
 
-variable "default_backend_image_repository" {
-  description = "default backend image repository e.g. bitnami/nginx"
-  default     = "bitnami/nginx"
+variable "cloud_flare_api_token" {
+  description = "Cloudflare API token with Zone:Read and DNS:Edit for default_domain. Used by external-dns and by cert-manager with DNS01_CLOUDFLARE. Required with enable_apps"
+  type        = string
+  sensitive   = true
+  default     = null
 }
 
-variable "default_backend_image_tag" {
-  description = "default backend image tag e.g. 1.27.0-debian-12-r1"
-  default     = "1.27.0-debian-12-r1"
+variable "cloud_flare_zone_id" {
+  description = "Optional Cloudflare zone ID. Set it when the API token is scoped to that zone only (external-dns --zone-id-filter)"
+  type        = string
+  default     = null
 }
 
-variable "default_backend_image_digest" {
-  description = "default backend image digest"
-  default     = ""
+variable "cloud_flare_api_proxied" {
+  description = "Create the DNS records as proxied (orange cloud) in Cloudflare"
+  type        = bool
+  default     = false
+}
+
+variable "cert_manager_solver_type" {
+  description = "How cert-manager proves domain ownership: HTTP01 (through Traefik) or DNS01_CLOUDFLARE"
+  type        = string
+  default     = "HTTP01"
+  validation {
+    condition     = contains(["HTTP01", "DNS01_CLOUDFLARE"], var.cert_manager_solver_type)
+    error_message = "cert_manager_solver_type must be HTTP01 or DNS01_CLOUDFLARE."
+  }
 }
 
 variable "cluster_issuer_name" {
-  description = "name for cert-manager cluster issuer"
+  description = "Name prefix of the cert-manager ClusterIssuer (-prod or -stage is appended)"
   default     = "letsencrypt"
 }
 
 variable "letsencrypt_is_prod" {
   type        = bool
-  description = "wither to utilize the staging or production for Letsencrypt certificates issuing"
+  description = "Use the Let's Encrypt production directory instead of staging"
   default     = false
 }
 
-variable "issuer_email" {
-  description = "email for issuing certificates with LetsEncrypt"
+variable "cert_manager_version" {
+  description = "cert-manager Helm chart version (https://charts.jetstack.io)"
+  type        = string
+  default     = "v1.21.3"
 }
 
-variable "cert_manager_solver_type" {
-  description = "which solver cert-manger will use, values : HTTP01, DNS01_CLOUDFLARE, DNS01_HETZNER"
-  default     = "HTTP01"
+variable "external_dns_chart_version" {
+  description = "external-dns Helm chart version (https://kubernetes-sigs.github.io/external-dns/)"
+  type        = string
+  default     = "1.24.0"
 }
 
+variable "default_namespace" {
+  description = "Namespace for the default backend"
+  default     = "apps"
+}
+
+variable "default_backend_image" {
+  description = "Image of the default backend; must serve HTTP on port 8080 as a non-root user"
+  type        = string
+  default     = "docker.io/nginxinc/nginx-unprivileged:1.30.6-alpine"
+}
+
+# Load balancer in front of Traefik (created by the Hetzner CCM)
 variable "lb_hcloud_name" {
   description = "Name of the Hetzner load balancer in front of Traefik. Defaults to <cluster_name>-lb"
   type        = string
@@ -197,48 +229,4 @@ variable "lb_hcloud_location" {
 variable "lb_hcloud_protocol" {
   description = "Protocol of the Hetzner load balancer services (tcp, http or https)"
   default     = "tcp"
-}
-
-variable "nginx_default_backend" {
-  description = "nginx ingress controller default backend service name"
-  default     = "default-backend"
-}
-
-variable "default_namespace" {
-  description = "default applications namespace"
-  default     = "apps"
-}
-
-variable "hcloud_dns_api_token" {
-  description = "hashed Hetzner DNS access token"
-  sensitive   = true
-}
-
-variable "dns_provider" {
-  description = "DNS provider to use. Values can be hetzner or cloudflare"
-  default     = "hetzner"
-}
-
-variable "cloud_flare_api_token" {
-  description = "Cloudflare api token. Ref: https://dash.cloudflare.com/profile/api-tokens"
-  sensitive   = true
-}
-
-variable "cloud_flare_api_key" {
-  description = "Cloudflare api key.  Ref: https://dash.cloudflare.com/profile/api-tokens"
-  sensitive   = true
-}
-
-variable "cloud_flare_api_email" {
-  description = "Cloudflare primary email (login email)"
-}
-
-variable "cloud_flare_api_proxied" {
-  description = "wither the zone will be proxied on cloudflare "
-  default     = false
-}
-
-variable "storage_class" {
-  description = "storage class to use with minio drivers"
-  default     = "hcloud-volumes"
 }

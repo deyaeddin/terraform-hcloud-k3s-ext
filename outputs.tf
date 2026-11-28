@@ -28,3 +28,15 @@ output "nodes_ipv4" {
   description = "Public IP Address of the worker nodes in groups"
   value       = module.hcloud.nodes_ipv4
 }
+
+output "apps_status" {
+  description = "Whether the apps (cert-manager, external-dns, default backend) are installed"
+  value = (!var.enable_apps ? "disabled (enable_apps = false)" :
+    local.kubeconfig_ready ? "installed" :
+  "pending: the kubeconfig did not exist when this run was planned; run terraform apply again to install the apps")
+}
+
+output "kubeconfig" {
+  description = "Kubeconfig file and context of this cluster"
+  value       = "${var.k3s_config_file} (context ${var.cluster_name})"
+}

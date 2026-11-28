@@ -66,25 +66,16 @@ hcloud_node_extra_scripts = [
 // ----------------------------------------------------------------------------
 // Core Apps Variables
 // ----------------------------------------------------------------------------
-enable_apps = false // keep off until the apps are migrated to Traefik/Hetzner DNS (step 3)
-# default_domain           = "<example.com>" // set TF_VAR_default_domain value in your Environment Variables
-cluster_issuer_name = "letsencrypt"
-letsencrypt_is_prod = false
-# issuer_email             = "admin@example.com" // set TF_VAR_issuer_email value in your Environment Variables
-cert_manager_solver_type = "DNS01_CLOUDFLARE" // HTTP01, DNS01_CLOUDFLARE, DNS01_HETZNER
+enable_apps = true // on a new cluster the apps are installed by the second `terraform apply`
+# default_domain        = "example.com"       // set TF_VAR_default_domain in your environment
+# issuer_email          = "admin@example.com" // set TF_VAR_issuer_email in your environment
+# cloud_flare_api_token = "<token>"           // set TF_VAR_cloud_flare_api_token (Zone:Read + DNS:Edit)
+# cloud_flare_zone_id   = "<zone id>"         // only if the token is scoped to that single zone
+cloud_flare_api_proxied  = false
+cert_manager_solver_type = "DNS01_CLOUDFLARE" // HTTP01 or DNS01_CLOUDFLARE
+cluster_issuer_name      = "letsencrypt"
+letsencrypt_is_prod      = false // switch to true once staging certificates work
+default_namespace        = "apps"
 # lb_hcloud_name         = "my-cluster-lb" // defaults to <cluster_name>-lb
 # lb_hcloud_location     = "hel1"          // defaults to hcloud_location
-lb_hcloud_protocol    = "tcp"
-nginx_default_backend = "default-backend"
-default_namespace     = "apps"
-dns_provider          = "cloudflare" // "hetzner or cloudflare"
-# hcloud_dns_api_token     = "<hcloud DNS key>" // set TF_VAR_hcloud_dns_api_token value in your Environment Variables
-# cloud_flare_api_token    = "<cloudflare api toke>" // set TF_VAR_cloud_flare_api_token value in your Environment Variables
-# cloud_flare_api_key      = "<cloudflare api key>" // set TF_VAR_cloud_flare_api_key value in your Environment Variables
-# cloud_flare_api_email    = "<cloudflare email>" // set TF_VAR_cloud_flare_api_email value in your Environment Variables
-cloud_flare_api_proxied = false
-storage_class           = "hcloud-volumes"
-
-
-
-
+lb_hcloud_protocol = "tcp"
