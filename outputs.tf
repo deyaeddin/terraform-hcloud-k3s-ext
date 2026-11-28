@@ -33,7 +33,7 @@ output "apps_status" {
   description = "Whether the apps (cert-manager, external-dns, default backend) are installed"
   value = (!var.enable_apps ? "disabled (enable_apps = false)" :
     local.kubeconfig_ready ? "installed" :
-  "pending: the kubeconfig did not exist when this run was planned; run terraform apply again to install the apps")
+  "pending: the kubeconfig had no context for this cluster when this run was planned; run terraform apply again to install the apps")
 }
 
 output "kubeconfig" {
