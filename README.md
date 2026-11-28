@@ -17,6 +17,8 @@ The Hetzner API token is sent to the cluster over SSH after boot and is never wr
  - [cert-manager](https://cert-manager.io/), external-dns and a default backend.
  - **Being migrated:** the apps still use Bitnami images that are no longer published and the retired ingress-nginx. Keep `enable_apps = false` until they are moved to Traefik and Hetzner DNS.
 
+Moving a domain from Cloudflare to Hetzner DNS: see [docs/dns-migration-cloudflare-to-hetzner.md](docs/dns-migration-cloudflare-to-hetzner.md).
+
 ***refer to [Inputs](#Inputs) for more options***
 
 
