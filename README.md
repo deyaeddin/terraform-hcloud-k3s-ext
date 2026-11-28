@@ -30,7 +30,7 @@ Moving a domain from Cloudflare to Hetzner DNS: see [docs/dns-migration-cloudfla
 ```terraform
 module "k3s-ext" {
    source                       = "deyaeddin/k3s-ext/hcloud"
-   version                      = "0.0.1"
+   version                      = "0.1.0"
    cloud_flare_api_token        = "<Cloudflare API token: Zone:Read + DNS:Edit>"
    default_domain               = "example.com"  // a Cloudflare zone
    cert_manager_solver_type     = "DNS01_CLOUDFLARE"
