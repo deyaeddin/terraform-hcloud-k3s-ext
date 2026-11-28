@@ -1,4 +1,9 @@
 
+locals {
+  lb_name     = coalesce(var.lb_hcloud_name, "${var.cluster_name}-lb")
+  lb_location = coalesce(var.lb_hcloud_location, var.hcloud_location)
+}
+
 resource "hcloud_ssh_key" "default" {
   name       = "${var.cluster_name}-terraform"
   public_key = file(var.public_key_path)
@@ -24,6 +29,14 @@ module "hcloud" {
   k3s_version                    = var.k3s_version
   hcloud_masters_extra_scripts   = var.hcloud_masters_extra_scripts
   hcloud_node_extra_scripts      = var.hcloud_node_extra_scripts
+  firewall_ssh_source_ips        = var.firewall_ssh_source_ips
+  firewall_kube_api_source_ips   = var.firewall_kube_api_source_ips
+  hcloud_ccm_chart_version       = var.hcloud_ccm_chart_version
+  hcloud_csi_chart_version       = var.hcloud_csi_chart_version
+  lb_hcloud_name                 = local.lb_name
+  lb_hcloud_location             = local.lb_location
+  lb_hcloud_protocol             = var.lb_hcloud_protocol
+  cleanup_on_destroy             = var.cleanup_on_destroy
 }
 
 
@@ -42,8 +55,8 @@ module "apps" {
   default_backend_image_repository = var.default_backend_image_repository
   default_backend_image_tag        = var.default_backend_image_tag
   default_backend_image_digest     = var.default_backend_image_digest
-  lb_hcloud_location               = var.lb_hcloud_location
-  lb_hcloud_name                   = var.lb_hcloud_name
+  lb_hcloud_location               = local.lb_location
+  lb_hcloud_name                   = local.lb_name
   lb_hcloud_protocol               = var.lb_hcloud_protocol
   nginx_default_backend            = var.nginx_default_backend
   default_namespace                = var.default_namespace

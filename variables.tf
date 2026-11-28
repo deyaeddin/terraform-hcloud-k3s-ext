@@ -96,6 +96,36 @@ variable "master_groups_count" {
   default     = 1
 }
 
+variable "firewall_ssh_source_ips" {
+  description = "CIDRs allowed to SSH (port 22) into the servers. Terraform SSHes into the first master, so keep the machine you run it from in this list"
+  type        = list(string)
+  default     = ["0.0.0.0/0", "::/0"]
+}
+
+variable "firewall_kube_api_source_ips" {
+  description = "CIDRs allowed to reach the Kubernetes API (port 6443)"
+  type        = list(string)
+  default     = ["0.0.0.0/0", "::/0"]
+}
+
+variable "hcloud_ccm_chart_version" {
+  description = "Version of the hcloud-cloud-controller-manager Helm chart (https://charts.hetzner.cloud)"
+  type        = string
+  default     = "1.39.3"
+}
+
+variable "hcloud_csi_chart_version" {
+  description = "Version of the hcloud-csi Helm chart (https://charts.hetzner.cloud)"
+  type        = string
+  default     = "2.24.3"
+}
+
+variable "cleanup_on_destroy" {
+  description = "On destroy, delete the Hetzner load balancers and volumes that Kubernetes created (they are not in Terraform state)"
+  type        = bool
+  default     = true
+}
+
 variable "hcloud_masters_extra_scripts" {
   description = "Additional list of commands to be added to initial master server creation"
   type        = list(string)
@@ -153,17 +183,19 @@ variable "cert_manager_solver_type" {
 }
 
 variable "lb_hcloud_name" {
-  description = "name of the loadbalancer"
-  default     = "name_cluster_lb"
+  description = "Name of the Hetzner load balancer in front of Traefik. Defaults to <cluster_name>-lb"
+  type        = string
+  default     = null
 }
 
 variable "lb_hcloud_location" {
-  description = "location of the loadbalancer"
-  default     = "hel1"
+  description = "Location of the Hetzner load balancer in front of Traefik. Defaults to hcloud_location"
+  type        = string
+  default     = null
 }
 
 variable "lb_hcloud_protocol" {
-  description = "protocol for the loadbalancer"
+  description = "Protocol of the Hetzner load balancer services (tcp, http or https)"
   default     = "tcp"
 }
 

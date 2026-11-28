@@ -1,38 +1,29 @@
-
 locals {
-  ccm_manifest = file("${path.module}/manifestos/hcloud-ccm-net.yaml")
-  csi_manifest = file("${path.module}/manifestos/hcloud-csi.yaml")
+  taint_flag = var.taint_control_plane ? "--node-taint node-role.kubernetes.io/control-plane:NoSchedule" : ""
+
+  master_internal_ipv4 = one(hcloud_server.master.network[*].ip)
+
   master_init = templatefile("${path.module}/templates/master_init.sh", {
-    hcloud_token   = var.hcloud_token
-    hcloud_network = var.hcloud_network_id
-
-    k3s_token   = var.k3s_token
-    k3s_channel = var.k3s_channel
-    k3s_version = var.k3s_version
-    k3s_ha_init = var.k3s_ha ? "server --cluster-init" : ""
-
-    ccm_manifest = local.ccm_manifest
-    csi_manifest = local.csi_manifest
-
-    extra_scripts = join("\n", var.hcloud_masters_extra_scripts)
+    discover_network  = var.discover_network_script
+    k3s_token         = var.k3s_token
+    k3s_agent_token   = var.k3s_agent_token
+    k3s_channel       = var.k3s_channel
+    k3s_version       = var.k3s_version
+    cluster_init_flag = var.k3s_ha ? "--cluster-init" : ""
+    taint_flag        = local.taint_flag
+    extra_scripts     = join("\n", var.hcloud_masters_extra_scripts)
   })
 
   master_node_init = templatefile("${path.module}/templates/node_init.sh", {
-    hcloud_token   = var.hcloud_token
-    hcloud_network = var.hcloud_network_id
-
+    discover_network   = var.discover_network_script
     k3s_token          = var.k3s_token
+    k3s_agent_token    = var.k3s_agent_token
     k3s_channel        = var.k3s_channel
     k3s_version        = var.k3s_version
-    master_internal_ip = hcloud_server_network.master.ip
-
-    ccm_manifest = local.ccm_manifest
-    csi_manifest = local.csi_manifest
-
-    extra_scripts = join("\n", var.hcloud_masters_extra_scripts)
+    master_internal_ip = local.master_internal_ipv4
+    taint_flag         = local.taint_flag
+    extra_scripts      = join("\n", var.hcloud_masters_extra_scripts)
   })
-
-  depends_on = [hcloud_server_network.master]
 }
 
 resource "hcloud_server" "master" {
@@ -44,6 +35,11 @@ resource "hcloud_server" "master" {
   user_data   = local.master_init
   keep_disk   = true
 
+  # Attach the private network at creation, so it is up before cloud-init installs k3s.
+  network {
+    network_id = var.hcloud_network_id
+  }
+
   labels = {
     provisioner = "terraform",
     engine      = "k3s",
@@ -51,13 +47,13 @@ resource "hcloud_server" "master" {
   }
 
   firewall_ids = [var.hcloud_firewall_base_id, var.hcloud_firewall_k3s_master_id]
-}
 
-resource "hcloud_server_network" "master" {
-  server_id = hcloud_server.master.id
-  subnet_id = var.hcloud_subnet_id
+  lifecycle {
+    # user_data only runs on first boot. Without this, changing k3s_version or the extra
+    # scripts would destroy and recreate the server. Upgrade k3s in place instead.
+    ignore_changes = [user_data]
+  }
 }
-
 
 resource "hcloud_server" "master_node" {
   count       = var.masters_node_count - 1
@@ -69,6 +65,10 @@ resource "hcloud_server" "master_node" {
   user_data   = local.master_node_init
   keep_disk   = true
 
+  network {
+    network_id = var.hcloud_network_id
+  }
+
   labels = {
     provisioner = "terraform",
     engine      = "k3s",
@@ -76,10 +76,8 @@ resource "hcloud_server" "master_node" {
   }
 
   firewall_ids = [var.hcloud_firewall_base_id, var.hcloud_firewall_k3s_master_id]
-}
 
-resource "hcloud_server_network" "master_node" {
-  count     = var.masters_node_count - 1
-  server_id = hcloud_server.master_node[count.index].id
-  subnet_id = var.hcloud_subnet_id
+  lifecycle {
+    ignore_changes = [user_data]
+  }
 }

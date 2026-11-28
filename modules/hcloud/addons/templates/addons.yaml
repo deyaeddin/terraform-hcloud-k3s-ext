@@ -1,0 +1,52 @@
+# Installed by the k3s Helm controller from /var/lib/rancher/k3s/server/manifests.
+# Edit versions/values here; Terraform re-pushes this file when it changes.
+---
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: hcloud-cloud-controller-manager
+  namespace: kube-system
+spec:
+  repo: https://charts.hetzner.cloud
+  chart: hcloud-cloud-controller-manager
+  version: "${ccm_chart_version}"
+  targetNamespace: kube-system
+  # Needed to bootstrap the cluster: nodes stay "uninitialized" until the CCM runs.
+  bootstrap: true
+  valuesContent: |-
+    networking:
+      enabled: true
+      clusterCIDR: ${cluster_cidr}
+    env:
+      # flannel (vxlan) carries pod traffic, so Hetzner network routes are not needed.
+      HCLOUD_NETWORK_ROUTES_ENABLED:
+        value: "false"
+---
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: hcloud-csi
+  namespace: kube-system
+spec:
+  repo: https://charts.hetzner.cloud
+  chart: hcloud-csi
+  version: "${csi_chart_version}"
+  targetNamespace: kube-system
+---
+# Bundled k3s Traefik: expose it through a Hetzner load balancer that reaches the nodes
+# over the private network.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    service:
+      annotations:
+        load-balancer.hetzner.cloud/name: "${lb_name}"
+        load-balancer.hetzner.cloud/location: "${lb_location}"
+        load-balancer.hetzner.cloud/protocol: "${lb_protocol}"
+        load-balancer.hetzner.cloud/use-private-ip: "true"
+        load-balancer.hetzner.cloud/disable-private-ingress: "true"
+        load-balancer.hetzner.cloud/ipv6-disabled: "true"

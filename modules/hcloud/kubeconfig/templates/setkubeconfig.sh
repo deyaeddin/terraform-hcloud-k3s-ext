@@ -13,7 +13,13 @@ sshcheck() {
   ssh -q -i $PRIVATE_KEY -o "StrictHostKeyChecking=no" -o "BatchMode=yes" -o "ConnectTimeout=5" $MASTER_NODE_USER@$MASTER_NODE_HOST 'exit 0'
 }
 
+attempt=0
 while ! sshcheck ; do
+    attempt=$((attempt + 1))
+    if [ "$attempt" -ge 300 ]; then
+        echo "ERROR: no SSH connection to $MASTER_NODE_HOST after 10 minutes" >&2
+        exit 1
+    fi
     echo "Can't connect to $MASTER_NODE_HOST ... will try again"
     sleep 2
 done
@@ -24,7 +30,13 @@ sshrun() {
     ssh -q -i $PRIVATE_KEY -o "StrictHostKeyChecking=no" $MASTER_NODE_USER@$MASTER_NODE_HOST -- $@
 }
 
-while ! sshrun 'kubectl cluster-info'; do
+attempt=0
+while ! sshrun 'kubectl cluster-info' >/dev/null 2>&1; do
+    attempt=$((attempt + 1))
+    if [ "$attempt" -ge 300 ]; then
+        echo "ERROR: k3s on $MASTER_NODE_HOST did not become ready within 10 minutes" >&2
+        exit 1
+    fi
     echo "Waiting cluster"
     sleep 2
 done

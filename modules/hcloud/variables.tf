@@ -76,3 +76,43 @@ variable "hcloud_node_extra_scripts" {
   description = "Additional list of commands to be added to initial node server creation"
   type        = list(string)
 }
+
+variable "firewall_ssh_source_ips" {
+  description = "CIDRs allowed to SSH (port 22) into the servers"
+  type        = list(string)
+}
+
+variable "firewall_kube_api_source_ips" {
+  description = "CIDRs allowed to reach the Kubernetes API (port 6443)"
+  type        = list(string)
+}
+
+variable "hcloud_ccm_chart_version" {
+  description = "hcloud-cloud-controller-manager Helm chart version"
+  type        = string
+}
+
+variable "hcloud_csi_chart_version" {
+  description = "hcloud-csi Helm chart version"
+  type        = string
+}
+
+variable "lb_hcloud_name" {
+  description = "Name of the Hetzner load balancer in front of Traefik"
+  type        = string
+}
+
+variable "lb_hcloud_location" {
+  description = "Location of the Hetzner load balancer in front of Traefik"
+  type        = string
+}
+
+variable "lb_hcloud_protocol" {
+  description = "Protocol of the Hetzner load balancer services"
+  type        = string
+}
+
+variable "cleanup_on_destroy" {
+  description = "On destroy, delete the load balancers and volumes created by Kubernetes"
+  type        = bool
+}
