@@ -1,36 +1,31 @@
-
 variable "cluster_name" {
-  description = "Cluster name (prefix for all resource names)"
+  description = "Cluster name, used as the external-dns TXT owner ID (must not change for the cluster's lifetime)"
+  type        = string
 }
 
-variable "k3s_config_file" {
-  description = "String path to config file"
+variable "domain" {
+  description = "DNS zone that external-dns manages, e.g. example.com"
+  type        = string
 }
 
-variable "dns_provider" {
-  description = "DNS provider to use"
-}
-
-variable "hcloud_dns_api_token" {
-  description = "hashed Hetzner DNS access token"
-  sensitive = true
+variable "external_dns_chart_version" {
+  description = "external-dns Helm chart version (kubernetes-sigs)"
+  type        = string
 }
 
 variable "cloud_flare_api_token" {
-  description = "Cloudflare api token. Ref: https://dash.cloudflare.com/profile/api-tokens"
-  sensitive = true
-}
-
-variable "cloud_flare_api_key" {
-  description = "Cloudflare api key.  Ref: https://dash.cloudflare.com/profile/api-tokens"
-  sensitive = true
-}
-
-variable "cloud_flare_api_email" {
-  description = "Cloudflare primary email (login email)"
+  description = "Cloudflare API token with Zone:Read and DNS:Edit"
+  type        = string
+  sensitive   = true
 }
 
 variable "cloud_flare_api_proxied" {
-  description = "wither the zone will be proxied on cloudflare "
+  description = "Create the records as proxied (orange cloud) in Cloudflare"
+  type        = bool
 }
 
+variable "cloud_flare_zone_id" {
+  description = "Optional Cloudflare zone ID; restricts external-dns to that zone (needed when the token is scoped to one zone)"
+  type        = string
+  default     = null
+}

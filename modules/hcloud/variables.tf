@@ -1,7 +1,7 @@
 
 variable "hcloud_token" {
   description = "Hetzner cloud auth token"
-  sensitive = true
+  sensitive   = true
 }
 
 variable "k3s_config_file" {
@@ -28,8 +28,8 @@ variable "cluster_name" {
   description = "Cluster name (prefix for all resource names)"
 }
 
-variable "hcloud_datacenter" {
-  description = "Hetzner datacenter where resources resides, hel1-dc2 (Helsinki 1 DC 2) or fsn1-dc14 (Falkenstein 1 DC14)"
+variable "hcloud_location" {
+  description = "Hetzner location where servers are created, e.g. hel1 (Helsinki), fsn1 (Falkenstein), nbg1 (Nuremberg)"
 }
 
 variable "image" {
@@ -53,7 +53,7 @@ variable "private_key_path" {
   description = "string path to private key which will be used to access all the servers including the nodes"
 }
 
-# "cx21" # 2 vCPU, 4 GB RAM, 40 GB Disk space
+# "cx23" # 2 vCPU, 4 GB RAM, 40 GB Disk space
 variable "node_groups" {
   description = "Map of worker node groups, key is server_type, value is count of nodes in group"
   type        = map(string)
@@ -64,15 +64,55 @@ variable "master_groups_type" {
 }
 
 variable "master_groups_count" {
-    description = "Number of control plane nodes."
+  description = "Number of control plane nodes."
 }
 
 variable "hcloud_masters_extra_scripts" {
   description = "Additional list of commands to be added to initial master server creation"
-  type = list(string)
+  type        = list(string)
 }
 
 variable "hcloud_node_extra_scripts" {
   description = "Additional list of commands to be added to initial node server creation"
-  type = list(string)
+  type        = list(string)
+}
+
+variable "firewall_ssh_source_ips" {
+  description = "CIDRs allowed to SSH (port 22) into the servers"
+  type        = list(string)
+}
+
+variable "firewall_kube_api_source_ips" {
+  description = "CIDRs allowed to reach the Kubernetes API (port 6443)"
+  type        = list(string)
+}
+
+variable "hcloud_ccm_chart_version" {
+  description = "hcloud-cloud-controller-manager Helm chart version"
+  type        = string
+}
+
+variable "hcloud_csi_chart_version" {
+  description = "hcloud-csi Helm chart version"
+  type        = string
+}
+
+variable "lb_hcloud_name" {
+  description = "Name of the Hetzner load balancer in front of Traefik"
+  type        = string
+}
+
+variable "lb_hcloud_location" {
+  description = "Location of the Hetzner load balancer in front of Traefik"
+  type        = string
+}
+
+variable "lb_hcloud_protocol" {
+  description = "Protocol of the Hetzner load balancer services"
+  type        = string
+}
+
+variable "cleanup_on_destroy" {
+  description = "On destroy, delete the load balancers and volumes created by Kubernetes"
+  type        = bool
 }

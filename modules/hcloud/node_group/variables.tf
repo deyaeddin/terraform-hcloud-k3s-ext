@@ -1,10 +1,9 @@
-
 variable "cluster_name" {
   description = "Cluster name (prefix for all resource names)"
 }
 
-variable "hcloud_datacenter" {
-  description = "Hetzner datacenter where resources resides, hel1-dc2 (Helsinki 1 DC 2) or fsn1-dc14 (Falkenstein 1 DC14)"
+variable "hcloud_location" {
+  description = "Hetzner location where servers are created, e.g. hel1 (Helsinki), fsn1 (Falkenstein), nbg1 (Nuremberg)"
 }
 
 variable "node_count" {
@@ -14,8 +13,8 @@ variable "node_count" {
 variable "node_type" {
   description = "Node type (size)"
   validation {
-    condition     = can(regex("^cx22$|^cpx11$|^cx32$|^cpx21$|^cpx31$|^cx42$|^cpx41$|^cx52$|^cpx51$|^ccx11$|^ccx21$|^ccx31$|^ccx41$|^ccx51$", var.node_type))
-    error_message = "Node type is not valid."
+    condition     = can(regex("^(cx|cpx|ccx|cax)[0-9]{2}$", var.node_type))
+    error_message = "Must be a Hetzner Cloud server type name such as cx23, cx33, cpx22, ccx13 or cax11 (cax = ARM)."
   }
 }
 
@@ -23,20 +22,17 @@ variable "image" {
   description = "Node boot image"
 }
 
-variable "k3s_token" {
-  description = "k3s initialization token"
+variable "k3s_agent_token" {
+  description = "k3s agent token (joins worker nodes only)"
+  sensitive   = true
 }
 
 variable "k3s_channel" {
-  description = "k3s channel (stable, latest, v1.19 and so on)"
+  description = "k3s channel (stable, latest, v1.36 and so on)"
 }
 
 variable "k3s_version" {
-  description = "k3s version (v1.21.0+k3s1, v1.19.10+k3s1 and so on)"
-}
-
-variable "master_ipv4" {
-  description = "IP address (v4) of master node"
+  description = "k3s version, e.g. v1.36.6+k3s1"
 }
 
 variable "master_internal_ipv4" {
@@ -47,10 +43,6 @@ variable "ssh_keys" {
   description = "Public SSH keys ids (list) used to login"
 }
 
-variable "hcloud_subnet_id" {
-  description = "IP Subnet id used to assign internal IP addresses to nodes"
-}
-
 variable "hcloud_network_id" {
   description = "Hetzner cloud private network Id"
 }
@@ -59,7 +51,12 @@ variable "hcloud_firewall_base_id" {
   description = "Hetzner firewall ID for masters and nodes"
 }
 
+variable "discover_network_script" {
+  description = "Shell snippet that sets PUBLIC_IP, PRIVATE_IP and PRIVATE_IFACE"
+  type        = string
+}
+
 variable "hcloud_node_extra_scripts" {
   description = "Additional list of commands to be added to initial node server creation"
-  type = list(string)
+  type        = list(string)
 }

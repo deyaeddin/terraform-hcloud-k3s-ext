@@ -1,48 +1,51 @@
-
 locals {
-  dns_secret_name = "dns-secret"
-  hcloud_data = {
-    "hetzner-api-key": var.hcloud_dns_api_token
-  }
-  cloudflare_data = {
-    "cloudflare_api_token": var.cloud_flare_api_token
-    "cloudflare_api_key": var.cloud_flare_api_key
-  }
+  namespace = "external-dns"
+  secret    = "cloudflare-api-token"
 }
 
-
-resource "helm_release" "external_dns" {
-  provider = helm.configured
-  name       = "external-dns"
-  repository = "https://charts.bitnami.com/bitnami"
-  chart      = "external-dns"
-  version    = "8.0.0"
-
-  values = [
-    templatefile("${path.module}/values.yaml", {
-
-      ed_owner_id       = var.cluster_name // must be a unique value that doesn't change for the lifetime of your cluster.
-      provider          = var.dns_provider
-      secret_name       = local.dns_secret_name
-
-      cloud_flare_api_email   = var.cloud_flare_api_email
-      cloud_flare_api_proxied = var.cloud_flare_api_proxied
-    })
-  ]
-
-  // Error: Post "http://localhost/api/v1/namespaces/default/secrets": dial tcp 127.0.0.1:80: connect: connection refused
-  // doesn't make sense but ..?!!
-#   depends_on = [kubernetes_secret.dns_secrets]
-}
-
-
-resource "kubernetes_secret" "dns_secrets" {
+resource "kubernetes_namespace_v1" "external_dns" {
   metadata {
-    name = local.dns_secret_name
-    namespace = "default"
+    name = local.namespace
   }
-  data = var.dns_provider == "hetzner" ? local.hcloud_data : local.cloudflare_data
-  type = "kubernetes.io/Opaque"
-
 }
 
+resource "kubernetes_secret_v1" "cloudflare_api_token" {
+  metadata {
+    name      = local.secret
+    namespace = kubernetes_namespace_v1.external_dns.metadata[0].name
+  }
+  data = {
+    "api-token" = var.cloud_flare_api_token
+  }
+  type = "Opaque"
+}
+
+# Official chart: https://kubernetes-sigs.github.io/external-dns/
+resource "helm_release" "external_dns" {
+  name       = "external-dns"
+  repository = "https://kubernetes-sigs.github.io/external-dns/"
+  chart      = "external-dns"
+  version    = var.external_dns_chart_version
+  namespace  = kubernetes_namespace_v1.external_dns.metadata[0].name
+
+  values = [yamlencode({
+    provider = { name = "cloudflare" }
+    env = [{
+      name = "CF_API_TOKEN"
+      valueFrom = { secretKeyRef = {
+        name = kubernetes_secret_v1.cloudflare_api_token.metadata[0].name
+        key  = "api-token"
+      } }
+    }]
+    sources       = ["ingress"]
+    domainFilters = [var.domain]
+    # Only touch records this cluster created (TXT ownership records), never delete any.
+    policy     = "upsert-only"
+    registry   = "txt"
+    txtOwnerId = var.cluster_name
+    extraArgs = concat(
+      var.cloud_flare_api_proxied ? ["--cloudflare-proxied"] : [],
+      var.cloud_flare_zone_id != null ? ["--zone-id-filter=${var.cloud_flare_zone_id}"] : [],
+    )
+  })]
+}

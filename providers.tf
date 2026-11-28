@@ -1,32 +1,26 @@
-
 provider "hcloud" {
   token = var.hcloud_token
 }
 
-provider "helm" {
-  alias = "default"
-  debug   = true
-  kubernetes {
-    config_path =  fileexists(var.k3s_config_file) ?  var.k3s_config_file: null
-  }
+locals {
+  # The kubeconfig is written by modules/hcloud/kubeconfig while the cluster is created.
+  # Providers are configured at plan time, so the apps can only be installed by a run
+  # that starts after the file exists (see module "apps" in main.tf).
+  kubeconfig_path  = pathexpand(var.k3s_config_file)
+  kubeconfig_ready = fileexists(local.kubeconfig_path)
 }
 
+# Both providers use this cluster's file and context explicitly, so they never act on
+# whatever cluster is current in your default kubeconfig. Without the file they load no
+# kubeconfig at all (and no resource uses them, because module "apps" is skipped).
 provider "helm" {
-  alias = "configured"
-  debug = true
-  kubernetes {
-    config_path =  fileexists(var.k3s_config_file) ? var.k3s_config_file : null
-    host                   = module.hcloud.config_k3s_host != null ? module.hcloud.config_k3s_host : null
-    client_certificate     = module.hcloud.k3s_client_certificate!= null ? base64decode(module.hcloud.k3s_client_certificate):  null
-    client_key             = module.hcloud.k3s_client_key!=null ? base64decode(module.hcloud.k3s_client_key) : null
-    cluster_ca_certificate = module.hcloud.k3s_cluster_ca_certificate!=null? base64decode(module.hcloud.k3s_cluster_ca_certificate) : null
+  kubernetes = {
+    config_path    = local.kubeconfig_ready ? local.kubeconfig_path : null
+    config_context = local.kubeconfig_ready ? var.cluster_name : null
   }
 }
 
 provider "kubernetes" {
-  config_path =  fileexists(var.k3s_config_file) ? var.k3s_config_file : null
-  host                   = module.hcloud.config_k3s_host != null ? module.hcloud.config_k3s_host : null
-  client_certificate     = module.hcloud.k3s_client_certificate!= null ? base64decode(module.hcloud.k3s_client_certificate):  null
-  client_key             = module.hcloud.k3s_client_key!=null ? base64decode(module.hcloud.k3s_client_key) : null
-  cluster_ca_certificate = module.hcloud.k3s_cluster_ca_certificate!=null? base64decode(module.hcloud.k3s_cluster_ca_certificate) : null
+  config_path    = local.kubeconfig_ready ? local.kubeconfig_path : null
+  config_context = local.kubeconfig_ready ? var.cluster_name : null
 }

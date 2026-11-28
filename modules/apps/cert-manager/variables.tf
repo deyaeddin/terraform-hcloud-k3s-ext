@@ -1,39 +1,40 @@
-
 variable "k3s_config_file" {
-  description = "String path to config file"
+  description = "Path to the kubeconfig file written for this cluster"
+  type        = string
+}
+
+variable "kube_context" {
+  description = "Context of this cluster in the kubeconfig file"
+  type        = string
+}
+
+variable "cert_manager_version" {
+  description = "cert-manager Helm chart version"
+  type        = string
 }
 
 variable "cluster_issuer_name" {
-  description = "name for cert-manager cluster issuer"
+  description = "Name prefix of the cert-manager ClusterIssuer (-prod or -stage is appended)"
+  type        = string
 }
 
 variable "letsencrypt_is_prod" {
+  description = "Use the Let's Encrypt production directory instead of staging"
   type        = bool
-  description = "wither to utilize the staging or production for Letsencrypt certificates issuing"
 }
 
 variable "issuer_email" {
-  description = "email for issuing certificates with LetsEncrypt"
-}
-
-variable "cloud_flare_api_key" {
-  description = "Cloudflare api key.  Ref: https://dash.cloudflare.com/profile/api-tokens"
-  sensitive = true
-}
-
-variable "cloud_flare_api_email" {
-  description = "Cloudflare primary email (login email)"
+  description = "Email for the Let's Encrypt account"
+  type        = string
 }
 
 variable "cert_manager_solver_type" {
-  description = "which solver cert-manger will use, values : HTTP01, DNS01_CLOUDFLARE, DNS01_HETZNER"
+  description = "ACME challenge type: HTTP01 (through Traefik) or DNS01_CLOUDFLARE"
+  type        = string
 }
 
-variable "default_domain" {
-  description = "root domain for ingress default service"
-}
-
-variable "hcloud_dns_api_token" {
-  description = "hashed Hetzner DNS access token"
-  sensitive = true
+variable "cloud_flare_api_token" {
+  description = "Cloudflare API token (Zone:Read, DNS:Edit), used for DNS01_CLOUDFLARE"
+  type        = string
+  sensitive   = true
 }
