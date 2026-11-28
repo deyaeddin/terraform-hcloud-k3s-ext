@@ -36,7 +36,7 @@ resource "helm_release" "external_dns" {
 }
 
 
-resource "kubernetes_secret" "dns_secrets" {
+resource "kubernetes_secret_v1" "dns_secrets" {
   metadata {
     name      = local.dns_secret_name
     namespace = "default"

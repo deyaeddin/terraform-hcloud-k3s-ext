@@ -12,15 +12,15 @@ hcloud_network_subnet_type     = "cloud"
 hcloud_network_subnet_zone     = "eu-central"
 hcloud_network_subnet_ip_range = "10.0.0.0/16"
 cluster_name                   = "my-cluster"
-hcloud_datacenter              = "hel1-dc2" // "nbg1-dc3"
+hcloud_location                = "hel1" // "fsn1", "nbg1"
 image                          = "ubuntu-24.04"
-k3s_channel                    = "latest"       //"stable"
-k3s_version                    = "v1.30.1+k3s1" //"v1.19.11+k3s1" "v1.20.7+k3s1" "v1.21.1+k3s1"
-master_groups_type             = "cx32"         # 2 vCPU, 4 GB RAM, 40 GB Disk space
-master_groups_count            = 1              // Odd number for HA enabled
-node_groups = {                                 // NOTE: pass empty map to use a single master
-  "cx22" = 2
-  //"cpx11" = 2
+k3s_channel                    = "stable"
+k3s_version                    = "v1.36.6+k3s1"
+master_groups_type             = "cx33" # 4 vCPU, 8 GB RAM, 80 GB Disk space
+master_groups_count            = 1      // Odd number for HA enabled
+node_groups = {                         // NOTE: pass empty map to use a single master
+  "cx23" = 2
+  //"cpx22" = 2
 }
 hcloud_masters_extra_scripts = [
   "echo \"----starting additional script----\"",

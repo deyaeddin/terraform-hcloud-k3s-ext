@@ -62,10 +62,10 @@ resource "random_string" "k3s_token" {
 module "master_group" {
   source = "./master_group"
 
-  cluster_name      = var.cluster_name
-  hcloud_datacenter = var.hcloud_datacenter
-  image             = var.image
-  ssh_keys          = var.ssh_keys
+  cluster_name    = var.cluster_name
+  hcloud_location = var.hcloud_location
+  image           = var.image
+  ssh_keys        = var.ssh_keys
 
   hcloud_network_id             = hcloud_network.private.id
   hcloud_subnet_id              = hcloud_network_subnet.subnet.id
@@ -85,11 +85,11 @@ module "master_group" {
 }
 
 module "node_group" {
-  source            = "./node_group"
-  cluster_name      = var.cluster_name
-  hcloud_datacenter = var.hcloud_datacenter
-  image             = var.image
-  ssh_keys          = var.ssh_keys
+  source          = "./node_group"
+  cluster_name    = var.cluster_name
+  hcloud_location = var.hcloud_location
+  image           = var.image
+  ssh_keys        = var.ssh_keys
 
   master_ipv4          = module.master_group.master_ipv4
   master_internal_ipv4 = module.master_group.master_internal_ipv4

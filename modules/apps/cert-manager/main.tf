@@ -32,10 +32,16 @@ resource "helm_release" "cert_manager" {
   version          = "v1.15.0"
   create_namespace = true
 
-  set {
-    name  = "installCRDs"
-    value = "true"
-  }
+  set = [
+    {
+      name  = "crds.enabled"
+      value = "true"
+    },
+    {
+      name  = "crds.keep"
+      value = "true"
+    },
+  ]
 }
 
 // Cluster Issuer
@@ -70,7 +76,7 @@ resource "helm_release" "cert_manager_webhook" {
   depends_on = [helm_release.cert_manager]
 }
 
-resource "kubernetes_secret" "cert_manager_webhook_secrets" {
+resource "kubernetes_secret_v1" "cert_manager_webhook_secrets" {
   count = var.cert_manager_solver_type == "HTTP01" ? 0 : 1
   metadata {
     name      = local.dns_secret_name

@@ -52,9 +52,9 @@ variable "cluster_name" {
   default     = "my-cluster"
 }
 
-variable "hcloud_datacenter" {
-  description = "Hetzner datacenter where resources resides, hel1-dc2 (Helsinki 1 DC 2) or fsn1-dc14 (Falkenstein 1 DC14)"
-  default     = "hel1-dc2"
+variable "hcloud_location" {
+  description = "Hetzner location where servers are created, e.g. hel1 (Helsinki), fsn1 (Falkenstein), nbg1 (Nuremberg)"
+  default     = "hel1"
 }
 
 variable "image" {
@@ -64,30 +64,30 @@ variable "image" {
 
 variable "k3s_channel" {
   description = "k3s channel (stable, latest, v1.19 and so on)"
-  default     = "latest"
+  default     = "stable"
 }
 
 variable "k3s_version" {
-  description = "k3s version (v1.21.0+k3s1, v1.19.10+k3s1 and so on)"
-  default     = "v1.30.1+k3s1"
+  description = "k3s version to install, e.g. v1.36.6+k3s1. Takes precedence over k3s_channel."
+  default     = "v1.36.6+k3s1"
 }
 
-# "cx21" # 2 vCPU, 4 GB RAM, 40 GB Disk space
+# "cx23" # 2 vCPU, 4 GB RAM, 40 GB Disk space
 variable "node_groups" {
   description = "Map of worker node groups, key is server_type, value is count of nodes in group. NOTE: pass emtpy map to use a single master"
   type        = map(string)
   default = {
-    "cx22" = 2
-    "cx32" = 1
+    "cx23" = 2
+    "cx33" = 1
   }
 }
 
 variable "master_groups_type" {
   description = "Node type (size)"
-  default     = "cx22"
+  default     = "cx23"
   validation {
-    condition     = can(regex("^cx22$|^cpx11$|^cx32$|^cpx21$|^cpx31$|^cx42$|^cpx41$|^cx52$|^cpx51$|^ccx11$|^ccx21$|^ccx31$|^ccx41$|^ccx51$", var.master_groups_type))
-    error_message = "Node type is not valid."
+    condition     = can(regex("^(cx|cpx|ccx|cax)[0-9]{2}$", var.master_groups_type))
+    error_message = "Must be a Hetzner Cloud server type name such as cx23, cx33, cpx22, ccx13 or cax11 (cax = ARM)."
   }
 }
 

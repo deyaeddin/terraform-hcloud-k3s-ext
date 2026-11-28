@@ -6,7 +6,7 @@ provider "hcloud" {
 provider "helm" {
   alias = "default"
   debug = true
-  kubernetes {
+  kubernetes = {
     config_path = fileexists(var.k3s_config_file) ? var.k3s_config_file : null
   }
 }
@@ -14,7 +14,7 @@ provider "helm" {
 provider "helm" {
   alias = "configured"
   debug = true
-  kubernetes {
+  kubernetes = {
     config_path            = fileexists(var.k3s_config_file) ? var.k3s_config_file : null
     host                   = module.hcloud.config_k3s_host != null ? module.hcloud.config_k3s_host : null
     client_certificate     = module.hcloud.k3s_client_certificate != null ? base64decode(module.hcloud.k3s_client_certificate) : null

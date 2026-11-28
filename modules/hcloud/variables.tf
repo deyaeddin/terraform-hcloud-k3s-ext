@@ -28,8 +28,8 @@ variable "cluster_name" {
   description = "Cluster name (prefix for all resource names)"
 }
 
-variable "hcloud_datacenter" {
-  description = "Hetzner datacenter where resources resides, hel1-dc2 (Helsinki 1 DC 2) or fsn1-dc14 (Falkenstein 1 DC14)"
+variable "hcloud_location" {
+  description = "Hetzner location where servers are created, e.g. hel1 (Helsinki), fsn1 (Falkenstein), nbg1 (Nuremberg)"
 }
 
 variable "image" {
@@ -53,7 +53,7 @@ variable "private_key_path" {
   description = "string path to private key which will be used to access all the servers including the nodes"
 }
 
-# "cx21" # 2 vCPU, 4 GB RAM, 40 GB Disk space
+# "cx23" # 2 vCPU, 4 GB RAM, 40 GB Disk space
 variable "node_groups" {
   description = "Map of worker node groups, key is server_type, value is count of nodes in group"
   type        = map(string)

@@ -3,8 +3,8 @@ variable "cluster_name" {
   description = "Cluster name (prefix for all resource names)"
 }
 
-variable "hcloud_datacenter" {
-  description = "Hetzner datacenter where resources resides, hel1-dc2 (Helsinki 1 DC 2) or fsn1-dc14 (Falkenstein 1 DC14)"
+variable "hcloud_location" {
+  description = "Hetzner location where servers are created, e.g. hel1 (Helsinki), fsn1 (Falkenstein), nbg1 (Nuremberg)"
 }
 
 variable "node_count" {
@@ -14,8 +14,8 @@ variable "node_count" {
 variable "node_type" {
   description = "Node type (size)"
   validation {
-    condition     = can(regex("^cx22$|^cpx11$|^cx32$|^cpx21$|^cpx31$|^cx42$|^cpx41$|^cx52$|^cpx51$|^ccx11$|^ccx21$|^ccx31$|^ccx41$|^ccx51$", var.node_type))
-    error_message = "Node type is not valid."
+    condition     = can(regex("^(cx|cpx|ccx|cax)[0-9]{2}$", var.node_type))
+    error_message = "Must be a Hetzner Cloud server type name such as cx23, cx33, cpx22, ccx13 or cax11 (cax = ARM)."
   }
 }
 

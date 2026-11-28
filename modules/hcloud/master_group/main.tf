@@ -37,7 +37,7 @@ locals {
 
 resource "hcloud_server" "master" {
   name        = "${var.cluster_name}-master"
-  datacenter  = var.hcloud_datacenter
+  location    = var.hcloud_location
   image       = var.image
   server_type = var.masters_node_type
   ssh_keys    = var.ssh_keys
@@ -62,7 +62,7 @@ resource "hcloud_server_network" "master" {
 resource "hcloud_server" "master_node" {
   count       = var.masters_node_count - 1
   name        = "${var.cluster_name}-master-${count.index}"
-  datacenter  = var.hcloud_datacenter
+  location    = var.hcloud_location
   image       = var.image
   server_type = var.masters_node_type
   ssh_keys    = var.ssh_keys

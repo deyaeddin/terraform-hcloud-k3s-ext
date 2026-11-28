@@ -15,7 +15,7 @@ resource "hcloud_server" "node" {
   count       = var.node_count
   name        = "${var.cluster_name}-${var.node_type}-${count.index}"
   server_type = var.node_type
-  datacenter  = var.hcloud_datacenter
+  location    = var.hcloud_location
   image       = var.image
   ssh_keys    = var.ssh_keys
   user_data   = local.node_init

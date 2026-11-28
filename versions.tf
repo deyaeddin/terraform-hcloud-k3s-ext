@@ -2,28 +2,27 @@ terraform {
   required_providers {
     hcloud = {
       source  = "hetznercloud/hcloud"
-      version = ">= 1.47.0"
+      version = "~> 1.70"
     }
     local = {
       source  = "hashicorp/local"
-      version = ">= 2.5.1"
+      version = "~> 2.9"
     }
     random = {
       source  = "hashicorp/random"
-      version = ">= 3.6.2"
+      version = "~> 3.9"
     }
-
     helm = {
       source  = "hashicorp/helm"
-      version = ">= 2.14.0"
+      version = "~> 3.3"
     }
     null = {
       source  = "hashicorp/null"
-      version = ">= 3.2.2"
+      version = "~> 3.3"
     }
     kubernetes = {
       source  = "hashicorp/kubernetes"
-      version = ">= 2.2.0"
+      version = "~> 3.6"
     }
   }
   required_version = ">= 1.8.0"

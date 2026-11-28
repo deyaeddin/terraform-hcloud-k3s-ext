@@ -1,12 +1,6 @@
 
-locals {
-  current_date   = formatdate("YYYY-MM-DD", timestamp())
-  name_with_date = "Terraform key - ${local.current_date}"
-}
-
-
 resource "hcloud_ssh_key" "default" {
-  name       = local.name_with_date
+  name       = "${var.cluster_name}-terraform"
   public_key = file(var.public_key_path)
 }
 
@@ -20,7 +14,7 @@ module "hcloud" {
   master_groups_type             = var.master_groups_type
   master_groups_count            = var.master_groups_count
   node_groups                    = var.node_groups
-  hcloud_datacenter              = var.hcloud_datacenter
+  hcloud_location                = var.hcloud_location
   hcloud_network_ip_range        = var.hcloud_network_ip_range
   hcloud_network_subnet_ip_range = var.hcloud_network_subnet_ip_range
   hcloud_network_subnet_type     = var.hcloud_network_subnet_type
