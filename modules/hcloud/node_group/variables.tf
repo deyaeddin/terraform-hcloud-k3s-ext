@@ -61,5 +61,5 @@ variable "hcloud_firewall_base_id" {
 
 variable "hcloud_node_extra_scripts" {
   description = "Additional list of commands to be added to initial node server creation"
-  type = list(string)
+  type        = list(string)
 }

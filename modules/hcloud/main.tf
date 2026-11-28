@@ -1,8 +1,8 @@
 
 
 resource "hcloud_network" "private" {
-  name        = "${var.cluster_name}-network"
-  ip_range    = var.hcloud_network_ip_range
+  name     = "${var.cluster_name}-network"
+  ip_range = var.hcloud_network_ip_range
 }
 
 resource "hcloud_network_subnet" "subnet" {
@@ -67,9 +67,9 @@ module "master_group" {
   image             = var.image
   ssh_keys          = var.ssh_keys
 
-  hcloud_network_id = hcloud_network.private.id
-  hcloud_subnet_id  = hcloud_network_subnet.subnet.id
-  hcloud_firewall_base_id = hcloud_firewall.base.id
+  hcloud_network_id             = hcloud_network.private.id
+  hcloud_subnet_id              = hcloud_network_subnet.subnet.id
+  hcloud_firewall_base_id       = hcloud_firewall.base.id
   hcloud_firewall_k3s_master_id = hcloud_firewall.k3s_master.id
 
   k3s_token   = random_string.k3s_token.result
@@ -77,7 +77,7 @@ module "master_group" {
   k3s_version = var.k3s_version
 
   hcloud_masters_extra_scripts = var.hcloud_masters_extra_scripts
-  hcloud_token = var.hcloud_token
+  hcloud_token                 = var.hcloud_token
 
   masters_node_type  = var.master_groups_type
   masters_node_count = var.master_groups_count
@@ -94,8 +94,8 @@ module "node_group" {
   master_ipv4          = module.master_group.master_ipv4
   master_internal_ipv4 = module.master_group.master_internal_ipv4
 
-  hcloud_network_id = hcloud_network.private.id
-  hcloud_subnet_id = hcloud_network_subnet.subnet.id
+  hcloud_network_id       = hcloud_network.private.id
+  hcloud_subnet_id        = hcloud_network_subnet.subnet.id
   hcloud_firewall_base_id = hcloud_firewall.base.id
 
   k3s_token   = random_string.k3s_token.result
@@ -112,12 +112,12 @@ module "node_group" {
 }
 
 module "kubeconfig" {
-  source            = "./kubeconfig"
-  cluster_name      = var.cluster_name
-  master_ipv4       = module.master_group.master_ipv4
-  k3s_config_file   = var.k3s_config_file
-  private_key_path  = var.private_key_path
+  source           = "./kubeconfig"
+  cluster_name     = var.cluster_name
+  master_ipv4      = module.master_group.master_ipv4
+  k3s_config_file  = var.k3s_config_file
+  private_key_path = var.private_key_path
 
-  depends_on        = [module.master_group, module.node_group]
+  depends_on = [module.master_group, module.node_group]
 }
 

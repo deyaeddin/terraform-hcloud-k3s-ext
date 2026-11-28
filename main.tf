@@ -1,6 +1,6 @@
 
 locals {
-  current_date = formatdate("YYYY-MM-DD", timestamp())
+  current_date   = formatdate("YYYY-MM-DD", timestamp())
   name_with_date = "Terraform key - ${local.current_date}"
 }
 
@@ -34,35 +34,35 @@ module "hcloud" {
 
 
 module "apps" {
-  count                    = var.enable_apps ? 1 : 0
-  source                   = "./modules/apps"
-  cluster_name             = var.cluster_name
-  k3s_config_file          = var.k3s_config_file
-  cluster_issuer_name      = var.cluster_issuer_name
-  letsencrypt_is_prod      = var.letsencrypt_is_prod
-  issuer_email             = var.issuer_email
-  cert_manager_solver_type = var.cert_manager_solver_type
-  hcloud_dns_api_token     = var.hcloud_dns_api_token
-  default_domain           = var.default_domain
-  default_backend_image_registry = var.default_backend_image_registry
+  count                            = var.enable_apps ? 1 : 0
+  source                           = "./modules/apps"
+  cluster_name                     = var.cluster_name
+  k3s_config_file                  = var.k3s_config_file
+  cluster_issuer_name              = var.cluster_issuer_name
+  letsencrypt_is_prod              = var.letsencrypt_is_prod
+  issuer_email                     = var.issuer_email
+  cert_manager_solver_type         = var.cert_manager_solver_type
+  hcloud_dns_api_token             = var.hcloud_dns_api_token
+  default_domain                   = var.default_domain
+  default_backend_image_registry   = var.default_backend_image_registry
   default_backend_image_repository = var.default_backend_image_repository
-  default_backend_image_tag = var.default_backend_image_tag
-  default_backend_image_digest = var.default_backend_image_digest
-  lb_hcloud_location       = var.lb_hcloud_location
-  lb_hcloud_name           = var.lb_hcloud_name
-  lb_hcloud_protocol       = var.lb_hcloud_protocol
-  nginx_default_backend    = var.nginx_default_backend
-  default_namespace        = var.default_namespace
-  dns_provider             = var.dns_provider
-  cloud_flare_api_email    = var.cloud_flare_api_email
-  cloud_flare_api_key      = var.cloud_flare_api_key
-  cloud_flare_api_proxied  = var.cloud_flare_api_proxied
-  cloud_flare_api_token    = var.cloud_flare_api_token
-  storage_class            = var.storage_class
+  default_backend_image_tag        = var.default_backend_image_tag
+  default_backend_image_digest     = var.default_backend_image_digest
+  lb_hcloud_location               = var.lb_hcloud_location
+  lb_hcloud_name                   = var.lb_hcloud_name
+  lb_hcloud_protocol               = var.lb_hcloud_protocol
+  nginx_default_backend            = var.nginx_default_backend
+  default_namespace                = var.default_namespace
+  dns_provider                     = var.dns_provider
+  cloud_flare_api_email            = var.cloud_flare_api_email
+  cloud_flare_api_key              = var.cloud_flare_api_key
+  cloud_flare_api_proxied          = var.cloud_flare_api_proxied
+  cloud_flare_api_token            = var.cloud_flare_api_token
+  storage_class                    = var.storage_class
   providers = {
-    helm.default = helm.default
+    helm.default    = helm.default
     helm.configured = helm.configured
   }
-  depends_on               = [module.hcloud]
+  depends_on = [module.hcloud]
 
 }

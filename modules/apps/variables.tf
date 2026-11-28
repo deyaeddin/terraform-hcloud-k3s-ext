@@ -41,22 +41,22 @@ variable "nginx_default_backend" {
 }
 
 variable "default_backend_image_registry" {
-    description = "default backend image registry"
+  description = "default backend image registry"
 
 }
 
 variable "default_backend_image_repository" {
-    description = "default backend image repository e.g. bitnami/nginx"
+  description = "default backend image repository e.g. bitnami/nginx"
 
 }
 
 variable "default_backend_image_tag" {
-    description = "default backend image tag e.g. 1.27.0-debian-12-r1"
+  description = "default backend image tag e.g. 1.27.0-debian-12-r1"
 
 }
 
 variable "default_backend_image_digest" {
-    description = "default backend image digest"
+  description = "default backend image digest"
 
 }
 variable "default_namespace" {
@@ -69,12 +69,12 @@ variable "dns_provider" {
 
 variable "cloud_flare_api_token" {
   description = "Cloudflare api token. Ref: https://dash.cloudflare.com/profile/api-tokens"
-  sensitive = true
+  sensitive   = true
 }
 
 variable "cloud_flare_api_key" {
   description = "Cloudflare api key.  Ref: https://dash.cloudflare.com/profile/api-tokens"
-  sensitive = true
+  sensitive   = true
 }
 
 variable "cloud_flare_api_email" {
@@ -95,5 +95,5 @@ variable "cert_manager_solver_type" {
 
 variable "hcloud_dns_api_token" {
   description = "hashed Hetzner DNS access token"
-  sensitive = true
+  sensitive   = true
 }

@@ -13,17 +13,17 @@ variable "dns_provider" {
 
 variable "hcloud_dns_api_token" {
   description = "hashed Hetzner DNS access token"
-  sensitive = true
+  sensitive   = true
 }
 
 variable "cloud_flare_api_token" {
   description = "Cloudflare api token. Ref: https://dash.cloudflare.com/profile/api-tokens"
-  sensitive = true
+  sensitive   = true
 }
 
 variable "cloud_flare_api_key" {
   description = "Cloudflare api key.  Ref: https://dash.cloudflare.com/profile/api-tokens"
-  sensitive = true
+  sensitive   = true
 }
 
 variable "cloud_flare_api_email" {

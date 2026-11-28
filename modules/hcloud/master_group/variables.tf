@@ -1,7 +1,7 @@
 
 variable "hcloud_token" {
   description = "Hetzner cloud auth token"
-  sensitive = true
+  sensitive   = true
 }
 
 variable "cluster_name" {
@@ -63,5 +63,5 @@ variable "hcloud_firewall_k3s_master_id" {
 
 variable "hcloud_masters_extra_scripts" {
   description = "Additional list of commands to be added to initial master server creation"
-  type = list(string)
+  type        = list(string)
 }

@@ -1,7 +1,7 @@
 terraform {
   required_providers {
     hcloud = {
-      source = "hetznercloud/hcloud"
+      source  = "hetznercloud/hcloud"
       version = ">= 1.47.0"
     }
     local = {
@@ -18,11 +18,11 @@ terraform {
       version = ">= 2.14.0"
     }
     null = {
-      source = "hashicorp/null"
+      source  = "hashicorp/null"
       version = ">= 3.2.2"
     }
     kubernetes = {
-      source = "hashicorp/kubernetes"
+      source  = "hashicorp/kubernetes"
       version = ">= 2.2.0"
     }
   }

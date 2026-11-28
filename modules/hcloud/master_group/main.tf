@@ -2,7 +2,7 @@
 locals {
   ccm_manifest = file("${path.module}/manifestos/hcloud-ccm-net.yaml")
   csi_manifest = file("${path.module}/manifestos/hcloud-csi.yaml")
-  master_init = templatefile("${path.module}/templates/master_init.sh",{
+  master_init = templatefile("${path.module}/templates/master_init.sh", {
     hcloud_token   = var.hcloud_token
     hcloud_network = var.hcloud_network_id
 
