@@ -41,7 +41,7 @@ module "k3s-ext" {
    enable_apps                  = true
 
    //optional
-   k3s_version                  = "v1.36.6+k3s1"
+   k3s_version                  = "v1.37.2+k3s1"
    hcloud_location              = "hel1"         // "fsn1", "nbg1"
    master_groups_type           = "cx33"         # 4 vCPU, 8 GB RAM, 80 GB Disk space
    master_groups_count          = 3              // Odd number for HA enabled
@@ -68,8 +68,13 @@ Required tools on the machine that runs Terraform:
  - **First apply with `enable_apps = true`:** the Helm and Kubernetes providers need the cluster's kubeconfig when Terraform *plans*, and on a new cluster it is only written during the apply. So the first `terraform apply` creates the cluster (the `apps_status` output says the apps are pending) and a second `terraform apply` installs the apps. The providers always use `k3s_config_file` with the context `cluster_name`, never your default kubectl context.
 
  - **Upgrading k3s:** changing `k3s_version` does not touch existing servers (`user_data` changes are ignored, so servers are never recreated by accident). It is used for servers created later. Upgrade running nodes in place, for example with the [system-upgrade-controller](https://docs.k3s.io/upgrades/automated), servers before workers.
+ - **Changing the OS image:** unlike `k3s_version`, changing `image` (e.g. `ubuntu-24.04` → `ubuntu-26.04`) makes Terraform **destroy and recreate every server**, including the masters, so the cluster and its etcd data are rebuilt. Only change it on a new cluster, or upgrade the OS in place on running servers (`do-release-upgrade`) and leave `image` as it is.
  - **Upgrading the CCM, CSI driver or Traefik settings:** change `hcloud_ccm_chart_version` / `hcloud_csi_chart_version` (or `modules/hcloud/addons/templates/addons.yaml`) and run `terraform apply`. The manifests are re-pushed and the k3s Helm controller upgrades the charts.
  - **Destroying:** load balancers and volumes created by Kubernetes are not in Terraform state. With `cleanup_on_destroy = true` (default), `terraform destroy` first removes Traefik, every LoadBalancer Service and every PVC so the CCM and CSI driver delete them in Hetzner. Check the Hetzner console afterwards if the master was unreachable.
+
+## Known issues
+
+ - **Ubuntu 26.04: processes in a container can't signal each other.** With the default `image = "ubuntu-26.04"` and k3s v1.37.2, AppArmor denies signals sent between processes inside the same container (`kill` fails with "Permission denied"). This affects workloads that signal their own children, such as nginx reloading or stopping its workers, PostgreSQL, or `tini`/`dumb-init` forwarding signals. It is [k3s-io/k3s#13625](https://github.com/k3s-io/k3s/issues/13625): containerd's AppArmor profile doesn't match the stacked profile labels of newer kernels. containerd has merged the fix ([containerd/containerd#14590](https://github.com/containerd/containerd/pull/14590)), and k3s will include it once it moves to containerd v2.3.8 or later. Until then, either set `image = "ubuntu-24.04"` (not affected) or run the affected pods without AppArmor (`securityContext.appArmorProfile.type: Unconfined`), which removes that layer of confinement for them.
 
 ## Requirements
 
@@ -130,11 +135,11 @@ Required tools on the machine that runs Terraform:
 | <a name="input_hcloud_network_subnet_zone"></a> [hcloud\_network\_subnet\_zone](#input\_hcloud\_network\_subnet\_zone) | Subnet Zon | `string` | `"eu-central"` | no |
 | <a name="input_hcloud_node_extra_scripts"></a> [hcloud\_node\_extra\_scripts](#input\_hcloud\_node\_extra\_scripts) | Additional list of commands to be added to initial node server creation | `list(string)` | n/a | yes |
 | <a name="input_hcloud_token"></a> [hcloud\_token](#input\_hcloud\_token) | Hetzner cloud auth token | `any` | n/a | yes |
-| <a name="input_image"></a> [image](#input\_image) | Node boot image | `string` | `"ubuntu-24.04"` | no |
+| <a name="input_image"></a> [image](#input\_image) | Node boot image | `string` | `"ubuntu-26.04"` | no |
 | <a name="input_issuer_email"></a> [issuer\_email](#input\_issuer\_email) | Email for the Let's Encrypt account. Required with enable\_apps | `string` | `null` | no |
 | <a name="input_k3s_channel"></a> [k3s\_channel](#input\_k3s\_channel) | k3s channel (stable, latest, v1.19 and so on) | `string` | `"stable"` | no |
 | <a name="input_k3s_config_file"></a> [k3s\_config\_file](#input\_k3s\_config\_file) | String path to config file | `string` | `"~/.kubeconfig/hetzner.config"` | no |
-| <a name="input_k3s_version"></a> [k3s\_version](#input\_k3s\_version) | k3s version to install, e.g. v1.36.6+k3s1. Takes precedence over k3s\_channel. | `string` | `"v1.36.6+k3s1"` | no |
+| <a name="input_k3s_version"></a> [k3s\_version](#input\_k3s\_version) | k3s version to install, e.g. v1.37.2+k3s1. Takes precedence over k3s\_channel. | `string` | `"v1.37.2+k3s1"` | no |
 | <a name="input_lb_hcloud_location"></a> [lb\_hcloud\_location](#input\_lb\_hcloud\_location) | Location of the Hetzner load balancer in front of Traefik. Defaults to hcloud\_location | `string` | `null` | no |
 | <a name="input_lb_hcloud_name"></a> [lb\_hcloud\_name](#input\_lb\_hcloud\_name) | Name of the Hetzner load balancer in front of Traefik. Defaults to <cluster\_name>-lb | `string` | `null` | no |
 | <a name="input_lb_hcloud_protocol"></a> [lb\_hcloud\_protocol](#input\_lb\_hcloud\_protocol) | Protocol of the Hetzner load balancer services (tcp, http or https) | `string` | `"tcp"` | no |

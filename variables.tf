@@ -59,7 +59,7 @@ variable "hcloud_location" {
 
 variable "image" {
   description = "Node boot image"
-  default     = "ubuntu-24.04"
+  default     = "ubuntu-26.04"
 }
 
 variable "k3s_channel" {
@@ -68,8 +68,8 @@ variable "k3s_channel" {
 }
 
 variable "k3s_version" {
-  description = "k3s version to install, e.g. v1.36.6+k3s1. Takes precedence over k3s_channel."
-  default     = "v1.36.6+k3s1"
+  description = "k3s version to install, e.g. v1.37.2+k3s1. Takes precedence over k3s_channel."
+  default     = "v1.37.2+k3s1"
 }
 
 # "cx23" # 2 vCPU, 4 GB RAM, 40 GB Disk space
