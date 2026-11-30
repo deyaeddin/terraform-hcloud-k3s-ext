@@ -43,7 +43,7 @@ variable "k3s_channel" {
 }
 
 variable "k3s_version" {
-  description = "k3s version, e.g. v1.36.6+k3s1"
+  description = "k3s version, e.g. v1.37.2+k3s1"
 }
 
 variable "ssh_keys" {
