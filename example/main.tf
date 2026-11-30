@@ -2,7 +2,7 @@ module "k3s-ext" {
   # To try unreleased changes, point at the repository instead:
   # source = "git::https://github.com/deyaeddin/terraform-hcloud-k3s-ext.git?ref=<tag-or-branch>"
   source  = "deyaeddin/k3s-ext/hcloud"
-  version = "0.2.0"
+  version = "0.2.0-rc.1"
 
   hcloud_token                 = "" // Hetzner Cloud API token (read/write)
   hcloud_masters_extra_scripts = []
