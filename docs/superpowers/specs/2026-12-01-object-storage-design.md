@@ -297,11 +297,19 @@ This is done once. It needs both keys created in the Console. It costs cents, be
 ## Open items to verify during implementation
 
 1. ~~The minio provider configures with placeholder credentials and makes no network call when no bucket resources exist.~~ Verified 2026-12-01 in the provider source (`minio/new_client.go`, v3.48.0): with `s3_compat_mode = true`, `detectEdition` returns before the `ServerInfo` probe, and creating the clients makes no request.
-2. Hetzner accepts the app bucket policy with a cross-project principal and these specific actions, and the provider shows no perpetual diff on it.
-3. `minio_s3_bucket_lifecycle` with only `abort_incomplete_multipart_upload` creates successfully on Hetzner. Early-2026 reports mention lifecycle failures, possibly fixed since ([#837](https://github.com/aminueza/terraform-provider-minio/issues/837)). Check the rule's required fields (`id`, `status`, `filter`).
-4. The image has `/etc/ssl/certs/ca-certificates.crt`, and `/etc/nginx/conf.d` is writable by the image user.
-5. Removing the query string keeps percent-encoded paths intact when passed to the bucket.
-6. Whether the checksum env vars are needed with Hetzner.
+2. ~~Hetzner accepts the app bucket policy with a cross-project principal and these specific actions, and the provider shows no perpetual diff on it.~~ Verified 2026-12-01 on fsn1: all three policies (website, shared app key, a bucket's own key) were created, and the next plan showed `No changes.` Whether Hetzner enforces them as written is checked from a pod with the app keys (Task 7 step 5).
+3. ~~`minio_s3_bucket_lifecycle` with only `abort_incomplete_multipart_upload` creates successfully on Hetzner.~~ Verified 2026-12-01 on fsn1 without a `filter`: `get-bucket-lifecycle-configuration` returns the rule `abort-incomplete-uploads`, `Prefix: ""`, `Status: Enabled`, `DaysAfterInitiation: 3`, on all three buckets.
+4. ~~The image has `/etc/ssl/certs/ca-certificates.crt`, and `/etc/nginx/conf.d` is writable by the image user.~~ Verified in Docker (`make proxy-test`) and on the real cluster, where the proxy reaches the bucket over verified TLS.
+5. ~~Removing the query string keeps percent-encoded paths intact when passed to the bucket.~~ Verified in Docker and against the real bucket: `/my%20file.html` serves `my file.html`, and `/?list-type=2` serves the home page, not a bucket listing.
+6. Whether the checksum env vars are needed with Hetzner. Partly verified 2026-12-01: `aws s3 sync` with AWS CLI 2.42.7 and its default checksums (no `AWS_REQUEST_CHECKSUM_CALCULATION`) uploads fine. The boto3 presigned multipart upload is checked in Task 7 step 5.
+
+### Found in the real test (2026-12-01)
+
+- **hel1 was full.** Creating any bucket there failed with `No more capacity in the given location.`, while fsn1 and nbg1 worked. The test cluster stayed in hel1 with its buckets in fsn1 (`object_storage_location = "fsn1"`), and everything worked across locations.
+- **Two bucket headers leaked through the proxy:** `x-amz-storage-class: STANDARD` and Hetzner's own `Strict-Transport-Security: max-age=63072000`. The bucket's HSTS would have set a two-year policy for the site's domain. Both are now hidden, and the Docker test's fake bucket sends both.
+- **CORS applied at once.** The preflight from the allowed origin returned `Access-Control-Allow-Origin` and `Access-Control-Expose-Headers: ETag` right after the apply, and another origin got 403. The README keeps Hetzner's "up to 15 minutes" warning.
+- **Bucket outage:** with the pods' egress limited to DNS for 70 s, `/docs/` kept returning `docs` with `X-Cache-Status: STALE` from both pods, and both stayed Ready. A path never cached failed at once with 502.
+- **AWS CLI 2.42.7 hides Hetzner's errors.** Hetzner sends an empty `<Message>`, and the CLI then fails with `argument of type 'NoneType' is not a container or iterable` instead of showing the error. `--debug` shows the real code (`InvalidAccessKeyId`, `SignatureDoesNotMatch`).
 
 ## Out of scope
 

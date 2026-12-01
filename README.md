@@ -125,6 +125,8 @@ Required tools on the machine that runs Terraform:
 
    The uploaded data never passes through Traefik, whose default 60-second read timeout would cut off long uploads. [Uppy](https://uppy.io/docs/aws-s3/) handles the browser side, and any AWS SDK presigner handles the server side. Hetzner sends no upload notifications, so the app learns that an upload finished from the browser's "complete" call. Put the app's origin in `cors_origins`.
  - **Bucket changes take a while:** Hetzner can take up to 15 minutes to apply new CORS rules and bucket policies everywhere, so browser uploads may fail for a few minutes after the first apply.
+ - **A location can be full:** if creating a bucket fails with `No more capacity in the given location`, set `object_storage_location` to another location (`fsn1`, `nbg1` or `hel1`). The buckets don't have to be in the cluster's location; the site and the apps reach them over the internet either way.
+ - **Unclear AWS CLI errors:** Hetzner's errors carry an empty message, and some AWS CLI versions then fail with `argument of type 'NoneType' is not a container or iterable` instead of showing the error. Add `--debug` and look for `<Code>`: `InvalidAccessKeyId` means the access key is wrong, `SignatureDoesNotMatch` means the secret key is wrong.
  - **Destroying with buckets:**
    - `terraform destroy` stops at a bucket that still holds files, so uploads are never deleted by accident. Empty the bucket first, or set `object_storage_force_destroy = true` and apply.
    - Keep `object_storage_access_key` / `object_storage_secret_key` set until the buckets are destroyed; Terraform needs them to delete the buckets.
