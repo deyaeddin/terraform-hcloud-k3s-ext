@@ -20,7 +20,10 @@ trap cleanup EXIT
 
 # Render the template the way the module does, pointed at the fake bucket.
 terraform -chdir="$here/render" init -input=false >/dev/null
-terraform -chdir="$here/render" apply -input=false -auto-approve -var "spa=$spa" >/dev/null
+terraform -chdir="$here/render" apply -input=false -auto-approve -var "tls=true" >/dev/null
+terraform -chdir="$here/render" output -raw config >"$work/tls.conf.template"
+chmod 644 "$work/tls.conf.template"
+terraform -chdir="$here/render" apply -input=false -auto-approve -var "spa=$spa" -var "tls=false" >/dev/null
 terraform -chdir="$here/render" output -raw config >"$work/default.conf.template"
 chmod 644 "$work/default.conf.template"
 
@@ -76,6 +79,19 @@ header() { # header name, curl arguments; prints the response header's value
     awk -F': ' -v want="$want" 'tolower($1) == want { print $2; exit }'
 }
 
+# The production rendering (HTTPS to a Hetzner bucket) goes through the image's entrypoint
+# like in the pod, and nginx checks its syntax.
+if docker run --rm --user 101 --cap-drop ALL \
+  -e NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 -e 'NGINX_ENVSUBST_FILTER=^NGINX_LOCAL_RESOLVERS$' \
+  -v "$work/tls.conf.template:/etc/nginx/templates/default.conf.template:ro" \
+  "$image" nginx -t >"$work/tls-check.log" 2>&1; then
+  tls_check="passes"
+else
+  tls_check="fails"
+  cat "$work/tls-check.log"
+fi
+expect "the TLS (production) rendering passes nginx -t" "passes" "$tls_check"
+
 expect "the resolver comes from /etc/resolv.conf" "1" \
   "$(docker exec "$name-proxy" grep -c '^resolver 127.0.0.11 ' /etc/nginx/conf.d/default.conf || true)"
 expect "the image has the CA bundle for the bucket's TLS" "yes" \
@@ -101,10 +117,13 @@ expect "text is gzip-compressed" "gzip" "$(header Content-Encoding -H 'Accept-En
 if [ "$spa" = "true" ]; then
   expect "SPA: a missing path serves index.html" "home" "$(site "http://$web/settings/profile")"
   expect "SPA: ... with status 200" "200" "$(code "http://$web/settings/profile")"
+  expect "SPA: a missing file with an extension serves index.html" "home" "$(site "http://$web/nope.css")"
+  expect "SPA: ... with status 200 too" "200" "$(code "http://$web/nope.css")"
 else
   expect "a missing path serves 404.html" "custom 404" "$(site "http://$web/nope")"
   expect "... with status 404" "404" "$(code "http://$web/nope")"
   expect "a missing file with an extension gets 404 too" "404" "$(code "http://$web/nope.css")"
+  expect "... and the custom 404 page" "custom 404" "$(site "http://$web/nope.css")"
 fi
 
 # Bucket outage: once the cached copy has expired, it is served stale instead of failing.
