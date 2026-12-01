@@ -6,6 +6,10 @@ locals {
     lb_name           = var.lb_name
     lb_location       = var.lb_location
     lb_protocol       = var.lb_protocol
+    lb_proxy_protocol = var.lb_proxy_protocol
+    # The load balancer connects from the private network. kube-proxy may forward the
+    # connection to Traefik on another node, which then sees a pod-network address.
+    proxy_protocol_trusted_ips = distinct([var.network_ip_range, var.cluster_cidr])
   })
   # Relative to the root module (local-exec's working directory), so a moved checkout still works.
   scripts          = "${path.module}/scripts"

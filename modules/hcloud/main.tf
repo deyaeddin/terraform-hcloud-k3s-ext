@@ -125,6 +125,8 @@ module "addons" {
   lb_name            = var.lb_hcloud_name
   lb_location        = var.lb_hcloud_location
   lb_protocol        = var.lb_hcloud_protocol
+  lb_proxy_protocol  = var.lb_hcloud_proxy_protocol
+  network_ip_range   = var.hcloud_network_ip_range
   cleanup_on_destroy = var.cleanup_on_destroy
 
   # Also makes `terraform destroy` run the cleanup before any server is deleted.
