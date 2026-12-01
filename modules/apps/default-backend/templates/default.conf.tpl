@@ -98,6 +98,9 @@ server {
     proxy_hide_header x-amz-id-2;
     proxy_hide_header x-amz-version-id;
     proxy_hide_header x-rgw-object-type;
+    proxy_hide_header x-amz-storage-class;
+    # Hetzner's own HSTS policy, not this site's: Traefik terminates TLS for the domain.
+    proxy_hide_header Strict-Transport-Security;
     proxy_hide_header Set-Cookie;
     proxy_ignore_headers Set-Cookie;
 

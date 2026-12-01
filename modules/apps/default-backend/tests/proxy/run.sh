@@ -126,6 +126,8 @@ expect "the visitor's Accept-Encoding header is not passed on" "200" "$(code -H 
 expect "POST is refused" "405" "$(code -X POST "http://$web/")"
 expect "S3 headers are hidden" "" "$(header x-amz-request-id "http://$web/")"
 expect "x-amz-id-2 is hidden too" "" "$(header x-amz-id-2 "http://$web/")"
+expect "x-amz-storage-class is hidden too" "" "$(header x-amz-storage-class "http://$web/")"
+expect "the bucket's HSTS header doesn't reach the site's visitors" "" "$(header Strict-Transport-Security "http://$web/")"
 expect "text is gzip-compressed" "gzip" "$(header Content-Encoding -H 'Accept-Encoding: gzip' "http://$web/app.js")"
 
 curl -s -o /dev/null -H "Host: example.test" "http://$web/big/big.bin"
