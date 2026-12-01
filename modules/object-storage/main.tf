@@ -6,6 +6,9 @@ locals {
   # An app bucket with a key of its own allows only that key; the others allow the shared one.
   app_principals = { for name, b in var.app_buckets : name => b.principal != null ? b.principal : var.app_principal }
 
+  # Request headers that would give other users access to an uploaded object.
+  acl_grant_headers = ["read", "write", "read-acp", "write-acp", "full-control"]
+
   website_policy = var.website_bucket == null ? null : jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -45,7 +48,10 @@ resource "minio_s3_bucket_lifecycle" "website" {
 }
 
 # App buckets: private; the bucket's app key may read, write and delete files and run
-# multipart uploads, but not change the bucket, its policy or its rules.
+# multipart uploads, but not change the bucket, its policy or its rules, and not make files
+# public. Hetzner lets the uploader of an object set its ACL, and accepts x-amz-acl and
+# x-amz-grant-* headers that a presigned URL didn't sign, so without the Deny statements any
+# browser holding a presigned upload URL could publish its upload to the whole internet.
 resource "minio_s3_bucket" "app" {
   for_each      = var.app_buckets
   bucket        = each.key
@@ -58,7 +64,7 @@ resource "minio_s3_bucket_policy" "app" {
   bucket   = each.value.bucket
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
         Sid       = "AppKeyObjects"
         Effect    = "Allow"
@@ -79,7 +85,33 @@ resource "minio_s3_bucket_policy" "app" {
         Action    = ["s3:ListBucket", "s3:ListBucketMultipartUploads", "s3:GetBucketLocation"]
         Resource  = ["arn:aws:s3:::${each.key}"]
       },
-    ]
+      {
+        Sid       = "NoPublicCannedAcl"
+        Effect    = "Deny"
+        Principal = { AWS = [local.app_principals[each.key]] }
+        Action    = ["s3:PutObject"]
+        Resource  = ["arn:aws:s3:::${each.key}/*"]
+        Condition = { StringEquals = { "s3:x-amz-acl" = ["public-read", "public-read-write", "authenticated-read"] } }
+      },
+      {
+        Sid       = "NoAclChanges"
+        Effect    = "Deny"
+        Principal = { AWS = [local.app_principals[each.key]] }
+        Action    = ["s3:PutObjectAcl", "s3:PutObjectVersionAcl"]
+        Resource  = ["arn:aws:s3:::${each.key}/*"]
+      },
+      ], [
+      # One statement per header: conditions within one statement must all match. StringLike
+      # "*" tests that the header is present; Hetzner evaluates Null the wrong way round.
+      for header in local.acl_grant_headers : {
+        Sid       = "NoGrant${replace(title(header), "-", "")}"
+        Effect    = "Deny"
+        Principal = { AWS = [local.app_principals[each.key]] }
+        Action    = ["s3:PutObject"]
+        Resource  = ["arn:aws:s3:::${each.key}/*"]
+        Condition = { StringLike = { "s3:x-amz-grant-${header}" = "*" } }
+      }
+    ])
   })
 
   lifecycle {

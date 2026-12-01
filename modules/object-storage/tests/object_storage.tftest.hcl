@@ -47,9 +47,8 @@ run "app_key_gets_object_access_on_its_bucket_only" {
   command = plan
 
   assert {
-    condition = minio_s3_bucket_policy.app["app-uploads"].policy == jsonencode({
-      Version = "2012-10-17"
-      Statement = [
+    condition = jsonencode([for s in jsondecode(minio_s3_bucket_policy.app["app-uploads"].policy).Statement : s if s.Effect == "Allow"]) == jsonencode(
+      [
         {
           Sid       = "AppKeyObjects"
           Effect    = "Allow"
@@ -71,7 +70,7 @@ run "app_key_gets_object_access_on_its_bucket_only" {
           Resource  = ["arn:aws:s3:::app-uploads"]
         },
       ]
-    })
+    )
     error_message = "The app key gets object and multipart access on its own bucket, and nothing else."
   }
 
@@ -88,6 +87,80 @@ run "app_key_gets_object_access_on_its_bucket_only" {
   assert {
     condition     = jsonencode(output.app_buckets) == jsonencode(["app-backups", "app-uploads"])
     error_message = "app_buckets output must list the app bucket names."
+  }
+}
+
+# Hetzner lets the uploader of an object set its ACL, and accepts x-amz-acl and
+# x-amz-grant-* headers that a presigned URL didn't sign (seen 2026-12-01). Without these
+# Deny statements, an app key, or any browser holding a presigned upload URL, could make
+# files public.
+run "app_key_cannot_make_objects_public" {
+  command = plan
+
+  assert {
+    condition = jsonencode([for s in jsondecode(minio_s3_bucket_policy.app["app-uploads"].policy).Statement : s if s.Effect == "Deny"]) == jsonencode([
+      {
+        Sid       = "NoPublicCannedAcl"
+        Effect    = "Deny"
+        Principal = { AWS = ["arn:aws:iam:::user/p1234567:APPACCESSKEY"] }
+        Action    = ["s3:PutObject"]
+        Resource  = ["arn:aws:s3:::app-uploads/*"]
+        Condition = { StringEquals = { "s3:x-amz-acl" = ["public-read", "public-read-write", "authenticated-read"] } }
+      },
+      {
+        Sid       = "NoAclChanges"
+        Effect    = "Deny"
+        Principal = { AWS = ["arn:aws:iam:::user/p1234567:APPACCESSKEY"] }
+        Action    = ["s3:PutObjectAcl", "s3:PutObjectVersionAcl"]
+        Resource  = ["arn:aws:s3:::app-uploads/*"]
+      },
+      {
+        Sid       = "NoGrantRead"
+        Effect    = "Deny"
+        Principal = { AWS = ["arn:aws:iam:::user/p1234567:APPACCESSKEY"] }
+        Action    = ["s3:PutObject"]
+        Resource  = ["arn:aws:s3:::app-uploads/*"]
+        Condition = { StringLike = { "s3:x-amz-grant-read" = "*" } }
+      },
+      {
+        Sid       = "NoGrantWrite"
+        Effect    = "Deny"
+        Principal = { AWS = ["arn:aws:iam:::user/p1234567:APPACCESSKEY"] }
+        Action    = ["s3:PutObject"]
+        Resource  = ["arn:aws:s3:::app-uploads/*"]
+        Condition = { StringLike = { "s3:x-amz-grant-write" = "*" } }
+      },
+      {
+        Sid       = "NoGrantReadAcp"
+        Effect    = "Deny"
+        Principal = { AWS = ["arn:aws:iam:::user/p1234567:APPACCESSKEY"] }
+        Action    = ["s3:PutObject"]
+        Resource  = ["arn:aws:s3:::app-uploads/*"]
+        Condition = { StringLike = { "s3:x-amz-grant-read-acp" = "*" } }
+      },
+      {
+        Sid       = "NoGrantWriteAcp"
+        Effect    = "Deny"
+        Principal = { AWS = ["arn:aws:iam:::user/p1234567:APPACCESSKEY"] }
+        Action    = ["s3:PutObject"]
+        Resource  = ["arn:aws:s3:::app-uploads/*"]
+        Condition = { StringLike = { "s3:x-amz-grant-write-acp" = "*" } }
+      },
+      {
+        Sid       = "NoGrantFullControl"
+        Effect    = "Deny"
+        Principal = { AWS = ["arn:aws:iam:::user/p1234567:APPACCESSKEY"] }
+        Action    = ["s3:PutObject"]
+        Resource  = ["arn:aws:s3:::app-uploads/*"]
+        Condition = { StringLike = { "s3:x-amz-grant-full-control" = "*" } }
+      },
+    ])
+    error_message = "The app key must not be able to make objects public: no public canned ACLs, no ACL grant headers, no ACL changes."
+  }
+
+  assert {
+    condition     = !strcontains(minio_s3_bucket_policy.app["app-uploads"].policy, "\"Null\"")
+    error_message = "Hetzner evaluates the Null condition the wrong way round (a Null false Deny blocked every upload, 2026-12-01); use StringLike \"*\" to test that a header is present."
   }
 }
 
@@ -158,9 +231,8 @@ run "a_bucket_with_its_own_key_allows_only_that_key" {
   }
 
   assert {
-    condition = minio_s3_bucket_policy.app["app-uploads"].policy == jsonencode({
-      Version = "2012-10-17"
-      Statement = [
+    condition = jsonencode([for s in jsondecode(minio_s3_bucket_policy.app["app-uploads"].policy).Statement : s if s.Effect == "Allow"]) == jsonencode(
+      [
         {
           Sid       = "AppKeyObjects"
           Effect    = "Allow"
@@ -182,8 +254,14 @@ run "a_bucket_with_its_own_key_allows_only_that_key" {
           Resource  = ["arn:aws:s3:::app-uploads"]
         },
       ]
-    })
+    )
     error_message = "A bucket with its own key must allow that key, and not the shared app key."
+  }
+
+  assert {
+    condition = alltrue([for s in jsondecode(minio_s3_bucket_policy.app["app-uploads"].policy).Statement :
+    jsonencode(s.Principal.AWS) == jsonencode(["arn:aws:iam:::user/p1234567:UPLOADSKEY"])])
+    error_message = "Every statement of a bucket with its own key, the Deny statements included, must name that key."
   }
 
   assert {
