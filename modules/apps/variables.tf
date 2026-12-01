@@ -85,3 +85,43 @@ variable "cloud_flare_zone_id" {
   description = "Optional Cloudflare zone ID to restrict external-dns to"
   type        = string
 }
+
+variable "website" {
+  description = "Website bucket for the default backend to serve, or null"
+  type = object({
+    bucket_host = string
+    spa         = bool
+  })
+  default = null
+}
+
+variable "app_buckets" {
+  description = "App buckets: bucket name => namespace of its Secret"
+  type        = map(string)
+  default     = {}
+}
+
+variable "object_storage_endpoint" {
+  description = "S3 endpoint of the Object Storage location"
+  type        = string
+  default     = null
+}
+
+variable "object_storage_region" {
+  description = "Object Storage location, used as the S3 region"
+  type        = string
+  default     = null
+}
+
+variable "object_storage_app_access_key" {
+  description = "Access key of the app key"
+  type        = string
+  default     = null
+}
+
+variable "object_storage_app_secret_key" {
+  description = "Secret key of the app key"
+  type        = string
+  sensitive   = true
+  default     = null
+}

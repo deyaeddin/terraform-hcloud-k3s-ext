@@ -50,3 +50,8 @@ output "website_upload_command" {
   description = "Publishes ./public to the website bucket. Run it with the admin key in AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY"
   value       = var.website_bucket == null ? null : "aws s3 sync ./public s3://${var.website_bucket} --endpoint-url ${local.object_storage_endpoint} --region ${local.object_storage_location}"
 }
+
+output "app_bucket_secrets" {
+  description = "Secret with the app key for each app bucket, as <namespace>/<name>. Empty until the apps are installed"
+  value       = length(module.apps) > 0 ? module.apps[0].object_storage_secrets : {}
+}
