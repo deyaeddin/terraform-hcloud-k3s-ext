@@ -136,6 +136,11 @@ Required tools on the machine that runs Terraform:
  - **Destroying with buckets:**
    - `terraform destroy` stops at a bucket that still holds files, so uploads are never deleted by accident. Empty the bucket first, or set `object_storage_force_destroy = true` and apply.
    - Keep `object_storage_access_key` / `object_storage_secret_key` set until the buckets are destroyed; Terraform needs them to delete the buckets.
+   - Removing a bucket's `cors_origins`, or destroying a bucket that has them, fails with `deleting CORS configuration (<bucket>): The XML you provided was not well-formed`. The MinIO provider (v3.48.0) deletes CORS rules by uploading an empty set, which Hetzner refuses. Delete the rules yourself, make Terraform forget them (`terraform state list | grep bucket_cors` shows the address), then run the apply or destroy again:
+     ```bash
+     aws s3api delete-bucket-cors --bucket <bucket> --endpoint-url https://<location>.your-objectstorage.com --region <location>
+     terraform state rm '<address of minio_s3_bucket_cors.app["<bucket>"]>'
+     ```
    - Namespaces created for app buckets belong to Terraform: removing the last app bucket that uses one, or changing its `namespace`, deletes the namespace and everything in it, including PVCs and their Hetzner volumes, on the next apply, not only on destroy. Keep data you can't lose out of them.
    - App buckets are created even with `enable_apps = false`, but their Secrets are not.
 
