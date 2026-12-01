@@ -17,3 +17,12 @@ variable "cluster_issuer" {
   description = "Name of the cert-manager ClusterIssuer for the TLS certificate"
   type        = string
 }
+
+variable "website" {
+  description = "Website bucket to serve through a caching proxy: its host name (<bucket>.<location>.your-objectstorage.com) and whether missing paths serve /index.html (single-page apps). null serves the image's plain page"
+  type = object({
+    bucket_host = string
+    spa         = bool
+  })
+  default = null
+}
