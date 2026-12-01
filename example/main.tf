@@ -13,4 +13,14 @@ module "k3s-ext" {
   issuer_email             = "info@deyaeddin.com"
   cloud_flare_api_token    = "" // Cloudflare API token: Zone:Read + DNS:Edit
   cert_manager_solver_type = "DNS01_CLOUDFLARE"
+
+  // Optional Object Storage; pass the secret keys as TF_VAR_object_storage_secret_key and
+  // TF_VAR_object_storage_app_secret_key.
+  // object_storage_access_key     = "" // S3 key from the cluster's project
+  // object_storage_app_access_key = "" // S3 key from a second, empty project
+  // object_storage_app_project_id = "" // that project's ID
+  // website_bucket                = "deyaeddin-com-site"
+  // app_buckets = {
+  //   "deyaeddin-com-uploads" = { cors_origins = ["https://app.deyaeddin.com"] }
+  // }
 }

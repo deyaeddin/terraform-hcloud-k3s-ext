@@ -24,6 +24,15 @@ Moving a domain from Cloudflare to Hetzner DNS: see [docs/dns-migration-cloudfla
 ***refer to [Inputs](#Inputs) for more options***
 
 
+### Object Storage (optional)
+[Hetzner Object Storage](https://www.hetzner.com/storage/object-storage/) buckets, created with the [MinIO provider](https://registry.terraform.io/providers/aminueza/minio/latest), because the hcloud provider can't manage Object Storage. Nothing is created until you name a bucket. Hetzner charges €6.49/month (excl. VAT) from the hour the first bucket exists, even an empty one; that includes 1 TB of storage and 1 TB of outbound traffic.
+ - **Website bucket** (`website_bucket`, needs `enable_apps = true`): a public bucket whose files the default backend serves on `default_domain`. The default backend becomes a caching nginx proxy with two replicas:
+   - `/` and folders serve their `index.html`; missing pages serve `404.html`, or `/index.html` with `website_spa = true`.
+   - Query strings never reach the bucket.
+   - Files are cached on the pods' disk and revalidated after a minute, and cached pages keep working while the bucket is unreachable.
+ - **App buckets** (`app_buckets`): private buckets for your apps, for example for user uploads. Each one gets a Secret `<bucket>-s3` holding the app key, a separate key from a second Hetzner project. The bucket policies let that key read, write and delete files and run multipart uploads in the app buckets, and nothing else: it can't touch the website bucket or change any bucket's settings. All app buckets share this one key, so a pod that can read any of these Secrets can use every app bucket. `cors_origins` lets browsers upload straight to a bucket, and unfinished uploads are deleted after `abort_uploads_days`.
+
+
 ## Example
 ```terraform
 module "k3s-ext" {
@@ -47,6 +56,15 @@ module "k3s-ext" {
       "cx23" = 4
       "cpx22" = 2
    }
+
+   // optional: Object Storage (see "Object Storage keys" below)
+   // object_storage_access_key     = "<S3 access key, cluster project>"
+   // object_storage_app_access_key = "<S3 access key, second empty project>"
+   // object_storage_app_project_id = "<ID of the second project>"
+   // website_bucket                = "example-com-site"
+   // app_buckets = {
+   //   "example-com-uploads" = { cors_origins = ["https://app.example.com"] }
+   // }
 }
 ```
 
@@ -56,6 +74,7 @@ Required tools on the machine that runs Terraform:
  - `ssh`: Terraform connects to the first master as root to install the add-ons and fetch the kubeconfig, so that machine must be allowed by `firewall_ssh_source_ips`
  - [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl/)
  - [jq](https://jqlang.org/download/)
+ - [aws CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) (optional, to publish a website bucket)
  - [graphviz](https://graphviz.org/download/) (optional)
  - [terraform-docs](https://github.com/terraform-docs/terraform-docs) (optional)
  - [shellspec](https://shellspec.info/) (optional)
@@ -70,6 +89,30 @@ Required tools on the machine that runs Terraform:
  - **Visitors' IP addresses:** by default Traefik and your apps see the load balancer's private address as the client. Set `lb_hcloud_proxy_protocol = true` and the load balancer sends each visitor's address in a PROXY protocol header, which Traefik reads and passes on in `X-Forwarded-For` / `X-Real-Ip`. Traefik only trusts the header on connections from `hcloud_network_ip_range` and the pod network (`10.42.0.0/16`), and still accepts connections without it, so traffic from inside the cluster keeps working. Because the pod network is trusted, a workload running in the cluster can connect to Traefik directly and send a forged address, so don't rely on the visitor's address alone for security checks (such as IP allowlists) if you run workloads you don't trust. On a running cluster, turning it on causes about 10–15 seconds of failed requests, because the load balancer starts sending the header before the new Traefik pod is ready; turning it off is close to seamless.
  - **Upgrading the CCM, CSI driver or Traefik settings:** change `hcloud_ccm_chart_version` / `hcloud_csi_chart_version` (or `modules/hcloud/addons/templates/addons.yaml`) and run `terraform apply`. The manifests are re-pushed and the k3s Helm controller upgrades the charts.
  - **Destroying:** load balancers and volumes created by Kubernetes are not in Terraform state. With `cleanup_on_destroy = true` (default), `terraform destroy` first removes Traefik, every LoadBalancer Service and every PVC so the CCM and CSI driver delete them in Hetzner. Check the Hetzner console afterwards if the master was unreachable.
+ - **Object Storage keys:** Hetzner creates S3 keys only in the Console, and a key can use every bucket in its own project. You need two:
+   1. An **admin key** in the cluster's project (Console → Security → S3 credentials). Terraform creates the buckets with it, and you publish the website with it. It goes in `object_storage_access_key` / `object_storage_secret_key` and is never stored in the cluster.
+   2. An **app key** in a second, empty project that you create just for it. A key from another project can do nothing until a bucket policy allows it, so pods get only what the app bucket policies grant. It goes in `object_storage_app_access_key` / `object_storage_app_secret_key`, with that project's ID (the number in `https://console.hetzner.com/projects/<id>/…`) in `object_storage_app_project_id`. The second project costs nothing while it has no buckets. All app buckets share this key: a pod that can read any app bucket's Secret can use every app bucket, whichever namespace the Secret is in, so keep workloads you don't trust away from these Secrets.
+
+   Pass the secret keys as environment variables (`TF_VAR_object_storage_secret_key`, `TF_VAR_object_storage_app_secret_key`), not in a committed tfvars file. They are kept in the Terraform state, so keep the state private.
+ - **Publishing the website:** with the admin key in `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`, run the command from `terraform output -raw website_upload_command` (`aws s3 sync ./public s3://<bucket> --endpoint-url https://<location>.your-objectstorage.com --region <location>`). Changes show within about a minute. Upload fingerprinted assets with `--cache-control "public, max-age=31536000, immutable"`, and add `--delete` to remove files you deleted locally. Visitors can see object metadata (`x-amz-meta-*`), so don't put private data there.
+ - **Using an app bucket from a pod:** load its Secret with `envFrom`:
+   ```yaml
+   envFrom:
+     - secretRef:
+         name: my-uploads-s3
+   ```
+   The AWS CLI and SDKs read `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3` and `AWS_REGION` on their own, and `S3_BUCKET` holds the bucket name. After changing the app key, restart the pods (`kubectl rollout restart deployment/<name>`), because they read the Secret only when they start.
+ - **Large uploads from browsers:** let browsers upload straight to the bucket instead of through your app:
+   1. The app creates a multipart upload and returns presigned URLs for the parts.
+   2. The browser `PUT`s each part to the bucket.
+   3. The app completes the upload.
+
+   The uploaded data never passes through Traefik, whose default 60-second read timeout would cut off long uploads. [Uppy](https://uppy.io/docs/aws-s3/) handles the browser side, and any AWS SDK presigner handles the server side. Hetzner sends no upload notifications, so the app learns that an upload finished from the browser's "complete" call. Put the app's origin in `cors_origins`.
+ - **Bucket changes take a while:** Hetzner can take up to 15 minutes to apply new CORS rules and bucket policies everywhere, so browser uploads may fail for a few minutes after the first apply.
+ - **Destroying with buckets:**
+   - `terraform destroy` stops at a bucket that still holds files, so uploads are never deleted by accident. Empty the bucket first, or set `object_storage_force_destroy = true` and apply.
+   - Namespaces created for app buckets are deleted along with everything in them.
+   - App buckets are created even with `enable_apps = false`, but their Secrets are not.
 
 ## Known issues
 
@@ -84,6 +127,7 @@ Required tools on the machine that runs Terraform:
 | <a name="requirement_helm"></a> [helm](#requirement\_helm) | ~> 3.3 |
 | <a name="requirement_kubernetes"></a> [kubernetes](#requirement\_kubernetes) | ~> 3.6 |
 | <a name="requirement_local"></a> [local](#requirement\_local) | ~> 2.9 |
+| <a name="requirement_minio"></a> [minio](#requirement\_minio) | ~> 3.48 |
 | <a name="requirement_random"></a> [random](#requirement\_random) | ~> 3.9 |
 
 ## Providers
@@ -91,6 +135,7 @@ Required tools on the machine that runs Terraform:
 | Name | Version |
 | ---- | ------- |
 | <a name="provider_hcloud"></a> [hcloud](#provider\_hcloud) | 1.70.2 |
+| <a name="provider_terraform"></a> [terraform](#provider\_terraform) | n/a |
 
 ## Modules
 
@@ -98,17 +143,20 @@ Required tools on the machine that runs Terraform:
 | ---- | ------ | ------- |
 | <a name="module_apps"></a> [apps](#module\_apps) | ./modules/apps | n/a |
 | <a name="module_hcloud"></a> [hcloud](#module\_hcloud) | ./modules/hcloud | n/a |
+| <a name="module_object_storage"></a> [object\_storage](#module\_object\_storage) | ./modules/object-storage | n/a |
 
 ## Resources
 
 | Name | Type |
 | ---- | ---- |
 | [hcloud_ssh_key.default](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/ssh_key) | resource |
+| [terraform_data.object_storage_checks](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_app_buckets"></a> [app\_buckets](#input\_app\_buckets) | Private buckets for apps, keyed by bucket name. Each gets a Secret <bucket>-s3 with the app key in namespace (default: default\_namespace; any other namespace must not exist yet, because Terraform creates it and deletes it on destroy). All app buckets share the one app key, so namespaces don't isolate them from each other. cors\_origins lets browsers upload from those origins; unfinished multipart uploads are deleted after abort\_uploads\_days | <pre>map(object({<br/>    namespace          = optional(string)<br/>    cors_origins       = optional(list(string), [])<br/>    abort_uploads_days = optional(number, 3)<br/>  }))</pre> | `{}` | no |
 | <a name="input_cert_manager_solver_type"></a> [cert\_manager\_solver\_type](#input\_cert\_manager\_solver\_type) | How cert-manager proves domain ownership: HTTP01 (through Traefik) or DNS01\_CLOUDFLARE | `string` | `"HTTP01"` | no |
 | <a name="input_cert_manager_version"></a> [cert\_manager\_version](#input\_cert\_manager\_version) | cert-manager Helm chart version (https://charts.jetstack.io) | `string` | `"v1.21.3"` | no |
 | <a name="input_cleanup_on_destroy"></a> [cleanup\_on\_destroy](#input\_cleanup\_on\_destroy) | On destroy, delete the Hetzner load balancers and volumes that Kubernetes created (they are not in Terraform state) | `bool` | `true` | no |
@@ -147,13 +195,23 @@ Required tools on the machine that runs Terraform:
 | <a name="input_master_groups_count"></a> [master\_groups\_count](#input\_master\_groups\_count) | Number of control plane nodes. | `number` | `1` | no |
 | <a name="input_master_groups_type"></a> [master\_groups\_type](#input\_master\_groups\_type) | Node type (size) | `string` | `"cx23"` | no |
 | <a name="input_node_groups"></a> [node\_groups](#input\_node\_groups) | Map of worker node groups, key is server\_type, value is count of nodes in group. NOTE: pass emtpy map to use a single master | `map(string)` | <pre>{<br/>  "cx23": 2,<br/>  "cx33": 1<br/>}</pre> | no |
+| <a name="input_object_storage_access_key"></a> [object\_storage\_access\_key](#input\_object\_storage\_access\_key) | Access key of an S3 key from the cluster's Hetzner project. Terraform creates the buckets with it, and you publish the website with it. Never stored in the cluster. Required with website\_bucket or app\_buckets | `string` | `null` | no |
+| <a name="input_object_storage_app_access_key"></a> [object\_storage\_app\_access\_key](#input\_object\_storage\_app\_access\_key) | Access key of an S3 key from a second, empty Hetzner project. Pods get it through the app bucket Secrets; the bucket policies allow it object access on the app buckets only, never the website bucket or bucket settings. All app buckets share this key, so a pod that can read one app bucket's Secret can use every app bucket. Required with app\_buckets | `string` | `null` | no |
+| <a name="input_object_storage_app_project_id"></a> [object\_storage\_app\_project\_id](#input\_object\_storage\_app\_project\_id) | ID of the Hetzner project that holds the app key: the number in https://console.hetzner.com/projects/<id>/... Required with app\_buckets | `string` | `null` | no |
+| <a name="input_object_storage_app_secret_key"></a> [object\_storage\_app\_secret\_key](#input\_object\_storage\_app\_secret\_key) | Secret key of object\_storage\_app\_access\_key | `string` | `null` | no |
+| <a name="input_object_storage_force_destroy"></a> [object\_storage\_force\_destroy](#input\_object\_storage\_force\_destroy) | Let terraform destroy delete Object Storage buckets that still hold files. With false, destroy stops at a bucket that isn't empty | `bool` | `false` | no |
+| <a name="input_object_storage_location"></a> [object\_storage\_location](#input\_object\_storage\_location) | Hetzner Object Storage location: fsn1, nbg1 or hel1. Defaults to hcloud\_location | `string` | `null` | no |
+| <a name="input_object_storage_secret_key"></a> [object\_storage\_secret\_key](#input\_object\_storage\_secret\_key) | Secret key of object\_storage\_access\_key | `string` | `null` | no |
 | <a name="input_private_key_path"></a> [private\_key\_path](#input\_private\_key\_path) | string path to private key which will be used to access all the servers including the nodes | `string` | `"~/.ssh/id_rsa"` | no |
 | <a name="input_public_key_path"></a> [public\_key\_path](#input\_public\_key\_path) | string path to public key which will be used to access all the servers including the nodes | `string` | `"~/.ssh/id_rsa.pub"` | no |
+| <a name="input_website_bucket"></a> [website\_bucket](#input\_website\_bucket) | Public bucket whose files the default backend serves on default\_domain, through a caching proxy. Bucket names are unique across all of Hetzner. null keeps the plain nginx page. Needs enable\_apps | `string` | `null` | no |
+| <a name="input_website_spa"></a> [website\_spa](#input\_website\_spa) | For single-page apps: missing paths serve /index.html with status 200 instead of 404.html with status 404 | `bool` | `false` | no |
 
 ## Outputs
 
 | Name | Description |
 | ---- | ----------- |
+| <a name="output_app_bucket_secrets"></a> [app\_bucket\_secrets](#output\_app\_bucket\_secrets) | Secret with the app key for each app bucket, as <namespace>/<name>. Empty until the apps are installed |
 | <a name="output_apps_status"></a> [apps\_status](#output\_apps\_status) | Whether the apps (cert-manager, external-dns, default backend) are installed |
 | <a name="output_kubeconfig"></a> [kubeconfig](#output\_kubeconfig) | Kubeconfig file and context of this cluster |
 | <a name="output_master_internal_ipv4"></a> [master\_internal\_ipv4](#output\_master\_internal\_ipv4) | Private IP Address of the master node |
@@ -161,3 +219,5 @@ Required tools on the machine that runs Terraform:
 | <a name="output_master_nodes_internal_ipv4"></a> [master\_nodes\_internal\_ipv4](#output\_master\_nodes\_internal\_ipv4) | Public IP Address of the master nodes in groups |
 | <a name="output_master_nodes_ipv4"></a> [master\_nodes\_ipv4](#output\_master\_nodes\_ipv4) | Public IP Address of the master nodes in groups |
 | <a name="output_nodes_ipv4"></a> [nodes\_ipv4](#output\_nodes\_ipv4) | Public IP Address of the worker nodes in groups |
+| <a name="output_object_storage_endpoint"></a> [object\_storage\_endpoint](#output\_object\_storage\_endpoint) | S3 endpoint of the Object Storage location, or null when no bucket is configured |
+| <a name="output_website_upload_command"></a> [website\_upload\_command](#output\_website\_upload\_command) | Publishes ./public to the website bucket. Run it with the admin key in AWS\_ACCESS\_KEY\_ID and AWS\_SECRET\_ACCESS\_KEY |

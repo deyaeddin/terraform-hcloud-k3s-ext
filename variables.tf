@@ -265,7 +265,7 @@ variable "object_storage_secret_key" {
 }
 
 variable "object_storage_app_access_key" {
-  description = "Access key of an S3 key from a second, empty Hetzner project. Pods get it through the app bucket Secrets, and the bucket policies allow it only object access on the app buckets. Required with app_buckets"
+  description = "Access key of an S3 key from a second, empty Hetzner project. Pods get it through the app bucket Secrets; the bucket policies allow it object access on the app buckets only, never the website bucket or bucket settings. All app buckets share this key, so a pod that can read one app bucket's Secret can use every app bucket. Required with app_buckets"
   type        = string
   default     = null
 }
@@ -304,7 +304,7 @@ variable "website_spa" {
 }
 
 variable "app_buckets" {
-  description = "Private buckets for apps, keyed by bucket name. Each gets a Secret <bucket>-s3 with the app key in namespace (default: default_namespace; any other namespace is created and deleted with the cluster). cors_origins lets browsers upload from those origins; unfinished multipart uploads are deleted after abort_uploads_days"
+  description = "Private buckets for apps, keyed by bucket name. Each gets a Secret <bucket>-s3 with the app key in namespace (default: default_namespace; any other namespace must not exist yet, because Terraform creates it and deletes it on destroy). All app buckets share the one app key, so namespaces don't isolate them from each other. cors_origins lets browsers upload from those origins; unfinished multipart uploads are deleted after abort_uploads_days"
   type = map(object({
     namespace          = optional(string)
     cors_origins       = optional(list(string), [])
