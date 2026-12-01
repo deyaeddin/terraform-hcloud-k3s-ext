@@ -32,4 +32,19 @@ module "default_backend" {
   namespace      = var.default_namespace
   image          = var.default_backend_image
   cluster_issuer = module.cert_manager.cluster_issuer_name
+  website        = var.website
+}
+
+module "object_storage_secrets" {
+  count  = length(var.app_buckets) > 0 ? 1 : 0
+  source = "./object-storage-secrets"
+
+  buckets            = var.app_buckets
+  existing_namespace = module.default_backend.namespace
+  endpoint           = var.object_storage_endpoint
+  region             = var.object_storage_region
+  access_key         = var.object_storage_app_access_key
+  secret_key         = var.object_storage_app_secret_key
+  bucket_access_keys = var.object_storage_app_bucket_access_keys
+  bucket_secret_keys = var.object_storage_app_bucket_secret_keys
 }

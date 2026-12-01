@@ -63,4 +63,17 @@ test-focus: ## Runs focused ShellSpec tests
 .PHONY: markdown-table
 markdown-table: ## Creates markdown tables for in- and output of this module
 	terraform-docs markdown table .
-			
+
+.PHONY: tf-test
+tf-test: ## Runs terraform test in every module that has tests, then in the root (providers are mocked)
+	@set -e; for dir in $$(find modules -path '*/tests/*.tftest.hcl' -exec dirname {} \; | xargs -n1 dirname | sort -u); do \
+		echo "== $$dir"; \
+		terraform -chdir=$$dir init -input=false -backend=false >/dev/null; \
+		terraform -chdir=$$dir test; \
+	done
+	@echo "== ."; terraform test
+
+.PHONY: proxy-test
+proxy-test: ## Runs the default backend's nginx proxy config in Docker against a fake bucket (needs Docker)
+	modules/apps/default-backend/tests/proxy/run.sh
+	SPA=true modules/apps/default-backend/tests/proxy/run.sh

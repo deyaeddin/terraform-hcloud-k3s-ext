@@ -80,3 +80,17 @@ default_namespace        = "apps"
 # lb_hcloud_location     = "hel1"          // defaults to hcloud_location
 lb_hcloud_protocol = "tcp"
 # lb_hcloud_proxy_protocol = true // let apps see visitors' IP addresses instead of the load balancer's
+
+// ----------------------------------------------------------------------------
+// Object Storage (optional). Secret keys go in TF_VAR_* environment variables,
+// never in this file.
+// ----------------------------------------------------------------------------
+// object_storage_location       = "hel1" // defaults to hcloud_location
+// object_storage_access_key     = ""     // admin key, cluster's project
+// object_storage_app_access_key = ""     // app key, second empty project
+// object_storage_app_project_id = ""
+// website_bucket                = "my-site"
+// website_spa                   = false
+// app_buckets = {
+//   "my-uploads" = { cors_origins = ["https://app.example.com"] }
+// }

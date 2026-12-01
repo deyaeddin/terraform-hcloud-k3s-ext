@@ -30,3 +30,7 @@ override.tf.json
 # .terraform.lock.hcl is committed on purpose: it pins the exact provider versions
 /.idea/
 /.fastRequest/
+
+# Lock files that terraform init writes in module folders for `terraform test`; only the
+# root lock file is used
+modules/**/.terraform.lock.hcl

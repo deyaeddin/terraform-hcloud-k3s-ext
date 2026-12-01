@@ -20,6 +20,10 @@ terraform {
       source  = "hashicorp/kubernetes"
       version = "~> 3.6"
     }
+    minio = {
+      source  = "aminueza/minio"
+      version = "~> 3.48"
+    }
   }
   required_version = ">= 1.8.0"
 }

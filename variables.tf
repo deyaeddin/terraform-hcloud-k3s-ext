@@ -236,3 +236,116 @@ variable "lb_hcloud_proxy_protocol" {
   type        = bool
   default     = false
 }
+
+// ----------------------------------------------------------------------------
+// Object Storage (optional; nothing is created until a bucket is named)
+// ----------------------------------------------------------------------------
+
+variable "object_storage_location" {
+  description = "Hetzner Object Storage location: fsn1, nbg1 or hel1. Defaults to hcloud_location"
+  type        = string
+  default     = null
+  validation {
+    condition     = contains(["fsn1", "nbg1", "hel1"], coalesce(var.object_storage_location, "hel1"))
+    error_message = "object_storage_location must be fsn1, nbg1 or hel1."
+  }
+}
+
+variable "object_storage_access_key" {
+  description = "Access key of an S3 key from the cluster's Hetzner project. Terraform creates the buckets with it, and you publish the website with it. Never stored in the cluster. Required with website_bucket or app_buckets"
+  type        = string
+  default     = null
+}
+
+variable "object_storage_secret_key" {
+  description = "Secret key of object_storage_access_key"
+  type        = string
+  sensitive   = true
+  default     = null
+}
+
+variable "object_storage_app_access_key" {
+  description = "Access key of the shared app key: an S3 key from a second, empty Hetzner project. App buckets without an access_key of their own put it in their Secrets, and their bucket policies allow it object access on those buckets only, never the website bucket, a bucket with its own key, or bucket settings. Those buckets share it, so a pod that can read one of their Secrets can use all of them. Required while an app bucket has no access_key"
+  type        = string
+  default     = null
+}
+
+variable "object_storage_app_secret_key" {
+  description = "Secret key of object_storage_app_access_key. Required while an app bucket has no access_key"
+  type        = string
+  sensitive   = true
+  default     = null
+}
+
+variable "object_storage_app_project_id" {
+  description = "ID of the second Hetzner project, which holds the app keys: the number in https://console.hetzner.com/projects/<id>/... Required with app_buckets"
+  type        = string
+  default     = null
+  validation {
+    condition     = can(regex("^[0-9]+$", coalesce(var.object_storage_app_project_id, "0")))
+    error_message = "object_storage_app_project_id must be the project's numeric ID."
+  }
+}
+
+variable "website_bucket" {
+  description = "Public bucket whose files the default backend serves on default_domain, through a caching proxy. Bucket names are unique across all of Hetzner. null keeps the plain nginx page. Needs enable_apps"
+  type        = string
+  default     = null
+  validation {
+    condition     = can(regex("^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$", coalesce(var.website_bucket, "unset")))
+    error_message = "website_bucket must be 3-63 lowercase letters, digits and hyphens (no dots), starting and ending with a letter or digit."
+  }
+}
+
+variable "website_spa" {
+  description = "For single-page apps: missing paths serve /index.html with status 200 instead of 404.html with status 404"
+  type        = bool
+  default     = false
+}
+
+variable "app_buckets" {
+  description = "Private buckets for apps, keyed by bucket name. Each gets a Secret <bucket>-s3 with its app key in namespace (default: default_namespace; any other namespace must not exist yet: Terraform creates it, and deletes it with everything in it once no app bucket uses it). access_key gives the bucket a key of its own: another S3 key from the second project, whose secret key goes in app_bucket_secret_keys. The bucket's policy then allows only that key, and its Secret holds it. Buckets without access_key share object_storage_app_access_key, so namespaces don't isolate them from each other. cors_origins lets browsers upload from those origins; unfinished multipart uploads are deleted after abort_uploads_days"
+  type = map(object({
+    namespace          = optional(string)
+    access_key         = optional(string)
+    cors_origins       = optional(list(string), [])
+    abort_uploads_days = optional(number, 3)
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue([for name in keys(var.app_buckets) : can(regex("^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$", name))])
+    error_message = "App bucket names must be 3-63 lowercase letters, digits and hyphens (no dots), starting and ending with a letter or digit."
+  }
+
+  validation {
+    condition     = alltrue([for b in values(var.app_buckets) : b.abort_uploads_days >= 1])
+    error_message = "abort_uploads_days must be at least 1."
+  }
+
+  validation {
+    condition = alltrue([for b in values(var.app_buckets) :
+      !contains(["default", "kube-system", "kube-public", "kube-node-lease", "cert-manager", "external-dns"], coalesce(b.namespace, "unset"))
+    ])
+    error_message = "An app bucket's namespace is created and deleted by Terraform, so it can't be default, a kube-* namespace, cert-manager or external-dns."
+  }
+
+  validation {
+    condition     = alltrue([for b in values(var.app_buckets) : can(regex("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$", coalesce(b.namespace, "ok")))])
+    error_message = "An app bucket's namespace must be a valid Kubernetes namespace name: up to 63 lowercase letters, digits and hyphens, starting and ending with a letter or digit."
+  }
+}
+
+variable "app_bucket_secret_keys" {
+  description = "Secret key of each app bucket that sets access_key, keyed by bucket name. Pass it in the TF_VAR_app_bucket_secret_keys environment variable, not in a committed tfvars file"
+  type        = map(string)
+  sensitive   = true
+  default     = {}
+  nullable    = false
+}
+
+variable "object_storage_force_destroy" {
+  description = "Let terraform destroy delete Object Storage buckets that still hold files. With false, destroy stops at a bucket that isn't empty"
+  type        = bool
+  default     = false
+}

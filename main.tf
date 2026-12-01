@@ -66,5 +66,18 @@ module "apps" {
   cloud_flare_api_proxied = var.cloud_flare_api_proxied
   cloud_flare_zone_id     = var.cloud_flare_zone_id
 
+  website = var.website_bucket == null ? null : {
+    bucket_host = one(module.object_storage[*].website_bucket_host)
+    spa         = var.website_spa
+  }
+  app_buckets                   = local.app_bucket_namespaces
+  object_storage_endpoint       = local.object_storage_endpoint
+  object_storage_region         = local.object_storage_location
+  object_storage_app_access_key = var.object_storage_app_access_key
+  object_storage_app_secret_key = var.object_storage_app_secret_key
+
+  object_storage_app_bucket_access_keys = local.app_bucket_access_keys
+  object_storage_app_bucket_secret_keys = var.app_bucket_secret_keys
+
   depends_on = [module.hcloud]
 }
