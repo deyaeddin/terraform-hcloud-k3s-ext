@@ -114,14 +114,29 @@ variable "object_storage_region" {
 }
 
 variable "object_storage_app_access_key" {
-  description = "Access key of the app key"
+  description = "Access key of the shared app key, for app buckets without a key of their own"
   type        = string
   default     = null
 }
 
 variable "object_storage_app_secret_key" {
-  description = "Secret key of the app key"
+  description = "Secret key of the shared app key"
   type        = string
   sensitive   = true
   default     = null
+}
+
+variable "object_storage_app_bucket_access_keys" {
+  description = "Access key of each app bucket that has a key of its own, keyed by bucket name"
+  type        = map(string)
+  default     = {}
+  nullable    = false
+}
+
+variable "object_storage_app_bucket_secret_keys" {
+  description = "Secret key of each app bucket that has a key of its own, keyed by bucket name"
+  type        = map(string)
+  sensitive   = true
+  default     = {}
+  nullable    = false
 }

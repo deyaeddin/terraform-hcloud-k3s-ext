@@ -45,4 +45,6 @@ module "object_storage_secrets" {
   region             = var.object_storage_region
   access_key         = var.object_storage_app_access_key
   secret_key         = var.object_storage_app_secret_key
+  bucket_access_keys = var.object_storage_app_bucket_access_keys
+  bucket_secret_keys = var.object_storage_app_bucket_secret_keys
 }

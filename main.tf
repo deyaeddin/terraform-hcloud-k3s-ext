@@ -76,5 +76,8 @@ module "apps" {
   object_storage_app_access_key = var.object_storage_app_access_key
   object_storage_app_secret_key = var.object_storage_app_secret_key
 
+  object_storage_app_bucket_access_keys = local.app_bucket_access_keys
+  object_storage_app_bucket_secret_keys = var.app_bucket_secret_keys
+
   depends_on = [module.hcloud]
 }

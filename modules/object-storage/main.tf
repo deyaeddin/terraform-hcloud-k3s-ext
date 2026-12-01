@@ -1,8 +1,11 @@
 # Hetzner Object Storage buckets. Every key in the cluster's project (the admin key) can use
-# all of them; the app key comes from another project, so it can only do what the app
+# all of them; the app keys come from another project, so they can only do what the app
 # bucket policies below allow.
 
 locals {
+  # An app bucket with a key of its own allows only that key; the others allow the shared one.
+  app_principals = { for name, b in var.app_buckets : name => b.principal != null ? b.principal : var.app_principal }
+
   website_policy = var.website_bucket == null ? null : jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -41,8 +44,8 @@ resource "minio_s3_bucket_lifecycle" "website" {
   }
 }
 
-# App buckets: private; the app key may read, write and delete files and run multipart
-# uploads, but not change the bucket, its policy or its rules.
+# App buckets: private; the bucket's app key may read, write and delete files and run
+# multipart uploads, but not change the bucket, its policy or its rules.
 resource "minio_s3_bucket" "app" {
   for_each      = var.app_buckets
   bucket        = each.key
@@ -59,7 +62,7 @@ resource "minio_s3_bucket_policy" "app" {
       {
         Sid       = "AppKeyObjects"
         Effect    = "Allow"
-        Principal = { AWS = [var.app_principal] }
+        Principal = { AWS = [local.app_principals[each.key]] }
         Action = [
           "s3:GetObject",
           "s3:PutObject",
@@ -72,7 +75,7 @@ resource "minio_s3_bucket_policy" "app" {
       {
         Sid       = "AppKeyBucket"
         Effect    = "Allow"
-        Principal = { AWS = [var.app_principal] }
+        Principal = { AWS = [local.app_principals[each.key]] }
         Action    = ["s3:ListBucket", "s3:ListBucketMultipartUploads", "s3:GetBucketLocation"]
         Resource  = ["arn:aws:s3:::${each.key}"]
       },
@@ -81,8 +84,8 @@ resource "minio_s3_bucket_policy" "app" {
 
   lifecycle {
     precondition {
-      condition     = var.app_principal != null
-      error_message = "app_principal is required for app buckets."
+      condition     = local.app_principals[each.key] != null
+      error_message = "App bucket ${each.key} has no principal of its own, so it needs app_principal."
     }
   }
 }

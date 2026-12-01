@@ -13,3 +13,8 @@ output "app_buckets" {
   description = "Names of the app buckets"
   value       = keys(minio_s3_bucket.app)
 }
+
+output "app_bucket_principals" {
+  description = "Principal that each app bucket's policy allows: the bucket's own key, or the shared app key"
+  value       = local.app_principals
+}

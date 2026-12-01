@@ -265,20 +265,20 @@ variable "object_storage_secret_key" {
 }
 
 variable "object_storage_app_access_key" {
-  description = "Access key of an S3 key from a second, empty Hetzner project. Pods get it through the app bucket Secrets; the bucket policies allow it object access on the app buckets only, never the website bucket or bucket settings. All app buckets share this key, so a pod that can read one app bucket's Secret can use every app bucket. Required with app_buckets"
+  description = "Access key of the shared app key: an S3 key from a second, empty Hetzner project. App buckets without an access_key of their own put it in their Secrets, and their bucket policies allow it object access on those buckets only, never the website bucket, a bucket with its own key, or bucket settings. Those buckets share it, so a pod that can read one of their Secrets can use all of them. Required while an app bucket has no access_key"
   type        = string
   default     = null
 }
 
 variable "object_storage_app_secret_key" {
-  description = "Secret key of object_storage_app_access_key"
+  description = "Secret key of object_storage_app_access_key. Required while an app bucket has no access_key"
   type        = string
   sensitive   = true
   default     = null
 }
 
 variable "object_storage_app_project_id" {
-  description = "ID of the Hetzner project that holds the app key: the number in https://console.hetzner.com/projects/<id>/... Required with app_buckets"
+  description = "ID of the second Hetzner project, which holds the app keys: the number in https://console.hetzner.com/projects/<id>/... Required with app_buckets"
   type        = string
   default     = null
   validation {
@@ -304,9 +304,10 @@ variable "website_spa" {
 }
 
 variable "app_buckets" {
-  description = "Private buckets for apps, keyed by bucket name. Each gets a Secret <bucket>-s3 with the app key in namespace (default: default_namespace; any other namespace must not exist yet: Terraform creates it, and deletes it with everything in it once no app bucket uses it). All app buckets share the one app key, so namespaces don't isolate them from each other. cors_origins lets browsers upload from those origins; unfinished multipart uploads are deleted after abort_uploads_days"
+  description = "Private buckets for apps, keyed by bucket name. Each gets a Secret <bucket>-s3 with its app key in namespace (default: default_namespace; any other namespace must not exist yet: Terraform creates it, and deletes it with everything in it once no app bucket uses it). access_key gives the bucket a key of its own: another S3 key from the second project, whose secret key goes in app_bucket_secret_keys. The bucket's policy then allows only that key, and its Secret holds it. Buckets without access_key share object_storage_app_access_key, so namespaces don't isolate them from each other. cors_origins lets browsers upload from those origins; unfinished multipart uploads are deleted after abort_uploads_days"
   type = map(object({
     namespace          = optional(string)
+    access_key         = optional(string)
     cors_origins       = optional(list(string), [])
     abort_uploads_days = optional(number, 3)
   }))
@@ -333,6 +334,14 @@ variable "app_buckets" {
     condition     = alltrue([for b in values(var.app_buckets) : can(regex("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$", coalesce(b.namespace, "ok")))])
     error_message = "An app bucket's namespace must be a valid Kubernetes namespace name: up to 63 lowercase letters, digits and hyphens, starting and ending with a letter or digit."
   }
+}
+
+variable "app_bucket_secret_keys" {
+  description = "Secret key of each app bucket that sets access_key, keyed by bucket name. Pass it in the TF_VAR_app_bucket_secret_keys environment variable, not in a committed tfvars file"
+  type        = map(string)
+  sensitive   = true
+  default     = {}
+  nullable    = false
 }
 
 variable "object_storage_force_destroy" {

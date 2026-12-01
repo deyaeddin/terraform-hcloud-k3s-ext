@@ -105,6 +105,95 @@ run "app_buckets_need_the_app_key" {
   expect_failures = [terraform_data.object_storage_checks]
 }
 
+run "app_buckets_need_the_project_id" {
+  command = plan
+
+  variables {
+    object_storage_access_key     = "ADMINACCESSKEY"
+    object_storage_secret_key     = "admin-secret"
+    object_storage_app_access_key = "APPACCESSKEY"
+    object_storage_app_secret_key = "app-secret"
+    app_buckets                   = { "test-uploads" = {} }
+  }
+
+  expect_failures = [terraform_data.object_storage_checks]
+}
+
+run "buckets_with_their_own_keys_need_no_shared_key" {
+  command = plan
+
+  variables {
+    object_storage_access_key     = "ADMINACCESSKEY"
+    object_storage_secret_key     = "admin-secret"
+    object_storage_app_project_id = "1234567"
+    app_buckets = {
+      "test-uploads" = { access_key = "UPLOADSKEY" }
+      "team-files"   = { access_key = "TEAMKEY" }
+    }
+    app_bucket_secret_keys = { "test-uploads" = "uploads-secret", "team-files" = "team-secret" }
+  }
+
+  assert {
+    condition = jsonencode(module.object_storage[0].app_bucket_principals) == jsonencode({
+      "team-files"   = "arn:aws:iam:::user/p1234567:TEAMKEY"
+      "test-uploads" = "arn:aws:iam:::user/p1234567:UPLOADSKEY"
+    })
+    error_message = "Each bucket's policy must allow its own key, and the shared app key isn't needed."
+  }
+}
+
+run "a_bucket_without_its_own_key_needs_the_shared_key" {
+  command = plan
+
+  variables {
+    object_storage_access_key     = "ADMINACCESSKEY"
+    object_storage_secret_key     = "admin-secret"
+    object_storage_app_project_id = "1234567"
+    app_buckets = {
+      "test-uploads" = { access_key = "UPLOADSKEY" }
+      "team-files"   = {}
+    }
+    app_bucket_secret_keys = { "test-uploads" = "uploads-secret" }
+  }
+
+  expect_failures = [terraform_data.object_storage_checks]
+}
+
+run "a_bucket_with_its_own_access_key_needs_its_secret_key" {
+  command = plan
+
+  variables {
+    object_storage_access_key     = "ADMINACCESSKEY"
+    object_storage_secret_key     = "admin-secret"
+    object_storage_app_access_key = "APPACCESSKEY"
+    object_storage_app_secret_key = "app-secret"
+    object_storage_app_project_id = "1234567"
+    app_buckets = {
+      "test-uploads" = { access_key = "UPLOADSKEY" }
+      "team-files"   = { access_key = "TEAMKEY" }
+    }
+    app_bucket_secret_keys = { "test-uploads" = "uploads-secret" }
+  }
+
+  expect_failures = [terraform_data.object_storage_checks]
+}
+
+run "secret_keys_need_a_bucket_with_an_access_key" {
+  command = plan
+
+  variables {
+    object_storage_access_key     = "ADMINACCESSKEY"
+    object_storage_secret_key     = "admin-secret"
+    object_storage_app_access_key = "APPACCESSKEY"
+    object_storage_app_secret_key = "app-secret"
+    object_storage_app_project_id = "1234567"
+    app_buckets                   = { "test-uploads" = {} }
+    app_bucket_secret_keys        = { "test-uploads" = "uploads-secret" }
+  }
+
+  expect_failures = [terraform_data.object_storage_checks]
+}
+
 run "location_must_have_object_storage" {
   command = plan
 

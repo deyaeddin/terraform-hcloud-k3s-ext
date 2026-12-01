@@ -10,16 +10,17 @@ variable "website_bucket" {
 }
 
 variable "app_buckets" {
-  description = "Private buckets for apps: name => origins allowed to upload from browsers, and days after which unfinished multipart uploads are deleted"
+  description = "Private buckets for apps: name => origins allowed to upload from browsers, days after which unfinished multipart uploads are deleted, and the policy principal of the bucket's own key (null: app_principal)"
   type = map(object({
     cors_origins       = list(string)
     abort_uploads_days = number
+    principal          = optional(string)
   }))
   default = {}
 }
 
 variable "app_principal" {
-  description = "Bucket policy principal of the app key, arn:aws:iam:::user/p<project_id>:<access_key>. Required with app_buckets"
+  description = "Bucket policy principal of the shared app key, arn:aws:iam:::user/p<project_id>:<access_key>. Required while an app bucket has no principal of its own"
   type        = string
   default     = null
 }

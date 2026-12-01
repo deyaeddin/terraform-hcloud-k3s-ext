@@ -146,3 +146,86 @@ run "app_buckets_need_the_app_principal" {
 
   expect_failures = [minio_s3_bucket_policy.app]
 }
+
+run "a_bucket_with_its_own_key_allows_only_that_key" {
+  command = plan
+
+  variables {
+    app_buckets = {
+      "app-uploads" = { cors_origins = [], abort_uploads_days = 3, principal = "arn:aws:iam:::user/p1234567:UPLOADSKEY" }
+      "app-backups" = { cors_origins = [], abort_uploads_days = 3 }
+    }
+  }
+
+  assert {
+    condition = minio_s3_bucket_policy.app["app-uploads"].policy == jsonencode({
+      Version = "2012-10-17"
+      Statement = [
+        {
+          Sid       = "AppKeyObjects"
+          Effect    = "Allow"
+          Principal = { AWS = ["arn:aws:iam:::user/p1234567:UPLOADSKEY"] }
+          Action = [
+            "s3:GetObject",
+            "s3:PutObject",
+            "s3:DeleteObject",
+            "s3:AbortMultipartUpload",
+            "s3:ListMultipartUploadParts",
+          ]
+          Resource = ["arn:aws:s3:::app-uploads/*"]
+        },
+        {
+          Sid       = "AppKeyBucket"
+          Effect    = "Allow"
+          Principal = { AWS = ["arn:aws:iam:::user/p1234567:UPLOADSKEY"] }
+          Action    = ["s3:ListBucket", "s3:ListBucketMultipartUploads", "s3:GetBucketLocation"]
+          Resource  = ["arn:aws:s3:::app-uploads"]
+        },
+      ]
+    })
+    error_message = "A bucket with its own key must allow that key, and not the shared app key."
+  }
+
+  assert {
+    condition     = !strcontains(minio_s3_bucket_policy.app["app-backups"].policy, "UPLOADSKEY") && strcontains(minio_s3_bucket_policy.app["app-backups"].policy, "arn:aws:iam:::user/p1234567:APPACCESSKEY")
+    error_message = "A bucket without its own key keeps the shared app key, and never gets another bucket's key."
+  }
+
+  assert {
+    condition = jsonencode(output.app_bucket_principals) == jsonencode({
+      "app-backups" = "arn:aws:iam:::user/p1234567:APPACCESSKEY"
+      "app-uploads" = "arn:aws:iam:::user/p1234567:UPLOADSKEY"
+    })
+    error_message = "app_bucket_principals must name the principal each bucket's policy allows."
+  }
+}
+
+run "buckets_with_their_own_keys_need_no_shared_principal" {
+  command = plan
+
+  variables {
+    app_buckets = {
+      "app-uploads" = { cors_origins = [], abort_uploads_days = 3, principal = "arn:aws:iam:::user/p1234567:UPLOADSKEY" }
+    }
+    app_principal = null
+  }
+
+  assert {
+    condition     = strcontains(minio_s3_bucket_policy.app["app-uploads"].policy, "arn:aws:iam:::user/p1234567:UPLOADSKEY")
+    error_message = "A bucket with its own key plans without app_principal."
+  }
+}
+
+run "a_bucket_without_its_own_key_needs_the_shared_principal" {
+  command = plan
+
+  variables {
+    app_buckets = {
+      "app-uploads" = { cors_origins = [], abort_uploads_days = 3, principal = "arn:aws:iam:::user/p1234567:UPLOADSKEY" }
+      "app-backups" = { cors_origins = [], abort_uploads_days = 3 }
+    }
+    app_principal = null
+  }
+
+  expect_failures = [minio_s3_bucket_policy.app]
+}

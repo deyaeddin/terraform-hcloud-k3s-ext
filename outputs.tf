@@ -52,6 +52,6 @@ output "website_upload_command" {
 }
 
 output "app_bucket_secrets" {
-  description = "Secret with the app key for each app bucket, as <namespace>/<name>. Empty until the apps are installed"
+  description = "Secret with the app key of each app bucket (its own key, or the shared one), as <namespace>/<name>. Empty until the apps are installed"
   value       = length(module.apps) > 0 ? module.apps[0].object_storage_secrets : {}
 }
