@@ -73,3 +73,8 @@ tf-test: ## Runs terraform test in every module that has tests, then in the root
 	done
 	@echo "== ."; terraform test
 			
+
+.PHONY: proxy-test
+proxy-test: ## Runs the default backend's nginx proxy config in Docker against a fake bucket (needs Docker)
+	modules/apps/default-backend/tests/proxy/run.sh
+	SPA=true modules/apps/default-backend/tests/proxy/run.sh
