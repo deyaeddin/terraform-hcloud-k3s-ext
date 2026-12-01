@@ -292,7 +292,7 @@ This is done once. It needs both keys created in the Console. It costs cents, be
 
 ## Open items to verify during implementation
 
-1. The minio provider configures with placeholder credentials and makes no network call when no bucket resources exist (check the provider's `configure` code).
+1. ~~The minio provider configures with placeholder credentials and makes no network call when no bucket resources exist.~~ Verified 2026-12-01 in the provider source (`minio/new_client.go`, v3.48.0): with `s3_compat_mode = true`, `detectEdition` returns before the `ServerInfo` probe, and creating the clients makes no request.
 2. Hetzner accepts the app bucket policy with a cross-project principal and these specific actions, and the provider shows no perpetual diff on it.
 3. `minio_s3_bucket_lifecycle` with only `abort_incomplete_multipart_upload` creates successfully on Hetzner. Early-2026 reports mention lifecycle failures, possibly fixed since ([#837](https://github.com/aminueza/terraform-provider-minio/issues/837)). Check the rule's required fields (`id`, `status`, `filter`).
 4. The image has `/etc/ssl/certs/ca-certificates.crt`, and `/etc/nginx/conf.d` is writable by the image user.
