@@ -23,6 +23,7 @@ run "one_secret_per_bucket" {
       kubernetes_secret_v1.bucket["app-uploads"].data["AWS_SECRET_ACCESS_KEY"] == "app-secret" &&
       kubernetes_secret_v1.bucket["app-uploads"].data["AWS_ENDPOINT_URL_S3"] == "https://hel1.your-objectstorage.com" &&
       kubernetes_secret_v1.bucket["app-uploads"].data["AWS_REGION"] == "hel1" &&
+      kubernetes_secret_v1.bucket["app-uploads"].data["AWS_DEFAULT_REGION"] == "hel1" &&
       kubernetes_secret_v1.bucket["app-uploads"].data["S3_BUCKET"] == "app-uploads" &&
       kubernetes_secret_v1.bucket["app-uploads"].data["AWS_REQUEST_CHECKSUM_CALCULATION"] == "when_required" &&
       kubernetes_secret_v1.bucket["app-uploads"].data["AWS_RESPONSE_CHECKSUM_VALIDATION"] == "when_required"

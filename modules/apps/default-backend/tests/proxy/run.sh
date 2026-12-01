@@ -27,10 +27,17 @@ terraform -chdir="$here/render" apply -input=false -auto-approve -var "spa=$spa"
 terraform -chdir="$here/render" output -raw config >"$work/default.conf.template"
 chmod 644 "$work/default.conf.template"
 
+# A sparse 100 MiB file for the fake bucket, to check that big files are not cached.
+mkdir -p "$work/big"
+dd if=/dev/zero of="$work/big/big.bin" bs=1 count=0 seek=104857600 2>/dev/null
+chmod 755 "$work/big"
+chmod 644 "$work/big/big.bin"
+
 docker network create "$name" >/dev/null
 docker run -d --name "$name-bucket" --network "$name" --network-alias fake-bucket \
   -v "$here/fake-bucket.conf:/etc/nginx/conf.d/default.conf:ro" \
   -v "$here/site:/site:ro" \
+  -v "$work/big:/big-files:ro" \
   "$image" >/dev/null
 
 # Started like the pod: the image's entrypoint renders the template and fills in the
@@ -110,9 +117,20 @@ expect "query strings never reach the bucket" "home" "$(site "http://$web/?list-
 expect "query strings are not part of the cache key (1/2)" "MISS" "$(header X-Cache-Status "http://$web/app.js?v=1")"
 expect "query strings are not part of the cache key (2/2)" "HIT" "$(header X-Cache-Status "http://$web/app.js?v=2")"
 expect "the visitor's Authorization header is not passed on" "200" "$(code -H 'Authorization: AWS4-HMAC-SHA256 fake' "http://$web/")"
+# These paths are not cached yet, so the request really reaches the fake bucket, which
+# answers 400 to any of these headers.
+expect "the visitor's Cookie header is not passed on" "200" "$(code -H 'Cookie: a=b' "http://$web/hdr-cookie.txt")"
+expect "the visitor's X-Forwarded-For header is not passed on" "200" "$(code -H 'X-Forwarded-For: 1.2.3.4' "http://$web/hdr-xff.txt")"
+expect "the visitor's X-Amz-Acl header is not passed on" "200" "$(code -H 'X-Amz-Acl: public-read' "http://$web/hdr-acl.txt")"
+expect "the visitor's Accept-Encoding header is not passed on" "200" "$(code -H 'Accept-Encoding: gzip' "http://$web/hdr-ae.txt")"
 expect "POST is refused" "405" "$(code -X POST "http://$web/")"
 expect "S3 headers are hidden" "" "$(header x-amz-request-id "http://$web/")"
+expect "x-amz-id-2 is hidden too" "" "$(header x-amz-id-2 "http://$web/")"
 expect "text is gzip-compressed" "gzip" "$(header Content-Encoding -H 'Accept-Encoding: gzip' "http://$web/app.js")"
+
+curl -s -o /dev/null -H "Host: example.test" "http://$web/big/big.bin"
+curl -s -o /dev/null -H "Host: example.test" "http://$web/big/big.bin"
+expect "files of 100 MB or more are not cached" "MISS" "$(header X-Cache-Status "http://$web/big/big.bin")"
 
 if [ "$spa" = "true" ]; then
   expect "SPA: a missing path serves index.html" "home" "$(site "http://$web/settings/profile")"

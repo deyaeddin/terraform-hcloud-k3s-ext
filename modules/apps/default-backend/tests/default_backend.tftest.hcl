@@ -31,6 +31,16 @@ run "without_a_website_the_backend_stays_as_before" {
 
   assert {
     condition = (
+      length(kubernetes_deployment_v1.default_backend.spec[0].strategy) == 0 &&
+      length(kubernetes_deployment_v1.default_backend.spec[0].template[0].spec[0].affinity) == 0 &&
+      length(kubernetes_deployment_v1.default_backend.spec[0].template[0].spec[0].container[0].liveness_probe) == 0 &&
+      try(kubernetes_deployment_v1.default_backend.spec[0].template[0].metadata[0].annotations["checksum/config"], null) == null
+    )
+    error_message = "No strategy, affinity, liveness probe or config checksum without a website bucket."
+  }
+
+  assert {
+    condition = (
       kubernetes_deployment_v1.default_backend.spec[0].template[0].spec[0].container[0].readiness_probe[0].http_get[0].path == "/" &&
       kubernetes_deployment_v1.default_backend.spec[0].template[0].spec[0].container[0].readiness_probe[0].http_get[0].port == "http" &&
       kubernetes_deployment_v1.default_backend.spec[0].template[0].spec[0].container[0].resources[0].limits["memory"] == "64Mi"
@@ -64,6 +74,8 @@ run "website_mode_proxies_the_bucket" {
       "error_page 403 404 =404 @notfound;",
       "set $notfound_key /404.html;",
       "proxy_pass https://website_bucket$site_key;",
+      "proxy_no_cache $website_skip_cache;",
+      "proxy_pass_request_headers off;",
     ] : strcontains(kubernetes_config_map_v1.nginx[0].data["default.conf.template"], line)])
     error_message = "The rendered proxy config is missing an expected line."
   }
@@ -87,9 +99,9 @@ run "website_mode_proxies_the_bucket" {
     condition = (
       jsonencode([for v in kubernetes_deployment_v1.default_backend.spec[0].template[0].spec[0].volume : v.name]) == jsonencode(["templates", "cache"]) &&
       kubernetes_deployment_v1.default_backend.spec[0].template[0].spec[0].volume[0].config_map[0].name == "default-backend-nginx" &&
-      kubernetes_deployment_v1.default_backend.spec[0].template[0].spec[0].volume[1].empty_dir[0].size_limit == "1Gi"
+      kubernetes_deployment_v1.default_backend.spec[0].template[0].spec[0].volume[1].empty_dir[0].size_limit == "2Gi"
     )
-    error_message = "The config and a 1Gi cache volume must be mounted."
+    error_message = "The config and a 2Gi cache volume must be mounted."
   }
 
   assert {

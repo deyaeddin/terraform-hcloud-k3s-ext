@@ -147,6 +147,26 @@ run "a_bucket_cant_be_website_and_app_bucket" {
   expect_failures = [terraform_data.object_storage_checks]
 }
 
+# The collision check's fallback for a missing website bucket must not equal a real name.
+run "an_app_bucket_named_unset_is_fine_without_a_website_bucket" {
+  command = plan
+
+  variables {
+    object_storage_access_key     = "ADMINACCESSKEY"
+    object_storage_secret_key     = "admin-secret"
+    object_storage_app_access_key = "APPACCESSKEY"
+    object_storage_app_secret_key = "app-secret"
+    object_storage_app_project_id = "1234567"
+    website_bucket                = null
+    app_buckets                   = { "unset" = {} }
+  }
+
+  assert {
+    condition     = length(module.object_storage) == 1
+    error_message = "An app bucket named unset must plan without a website bucket."
+  }
+}
+
 run "rejects_unknown_locations" {
   command = plan
 
@@ -182,6 +202,16 @@ run "rejects_namespaces_terraform_does_not_own" {
 
   variables {
     app_buckets = { "test-uploads" = { namespace = "kube-system" } }
+  }
+
+  expect_failures = [var.app_buckets]
+}
+
+run "rejects_invalid_namespace_names" {
+  command = plan
+
+  variables {
+    app_buckets = { "test-uploads" = { namespace = "Bad_NS" } }
   }
 
   expect_failures = [var.app_buckets]
