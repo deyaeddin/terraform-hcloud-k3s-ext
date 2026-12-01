@@ -163,14 +163,14 @@ resource "kubernetes_deployment_v1" "default_backend" {
             }
           }
         }
-        # The proxy keeps its cache under 800 MB, below this limit, so the pod is never
-        # evicted for filling it.
+        # The proxy keeps its cache under 800 MB and doesn't cache files of 100 MB or more,
+        # so this volume always has headroom and the pod is never evicted for filling it.
         dynamic "volume" {
           for_each = local.proxy ? [1] : []
           content {
             name = "cache"
             empty_dir {
-              size_limit = "1Gi"
+              size_limit = "2Gi"
             }
           }
         }

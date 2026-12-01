@@ -35,6 +35,7 @@ resource "kubernetes_secret_v1" "bucket" {
     AWS_SECRET_ACCESS_KEY            = var.secret_key
     AWS_ENDPOINT_URL_S3              = var.endpoint
     AWS_REGION                       = var.region
+    AWS_DEFAULT_REGION               = var.region
     S3_BUCKET                        = each.key
     AWS_REQUEST_CHECKSUM_CALCULATION = "when_required"
     AWS_RESPONSE_CHECKSUM_VALIDATION = "when_required"

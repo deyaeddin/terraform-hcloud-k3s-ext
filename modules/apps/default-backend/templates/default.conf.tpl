@@ -29,6 +29,13 @@ map $site_key $site_key_dir {
     default           "";
 }
 
+# Files of 100 MB or more are passed through, not cached, so one big download can't fill
+# the cache volume.
+map $upstream_http_content_length $website_skip_cache {
+    "~^[0-9]{9,}$"  1;
+    default         0;
+}
+
 # Probes are answered locally, so a slow bucket never takes the pods out of service.
 server {
     listen 8081;
@@ -71,11 +78,11 @@ server {
     gzip_types text/css text/plain text/xml text/javascript application/javascript application/json application/xml application/manifest+json image/svg+xml;
 
     proxy_http_version 1.1;
+    # Visitors' request headers stay here: only Host and nginx's own cache revalidation
+    # headers reach the bucket.
+    proxy_pass_request_headers off;
     proxy_set_header Connection "";
     proxy_set_header Host ${bucket_host};
-    proxy_set_header Accept-Encoding "";
-    proxy_set_header Authorization "";
-    proxy_set_header Cookie "";
 %{ if upstream_tls ~}
     proxy_ssl_server_name on;
     proxy_ssl_name ${bucket_host};
@@ -97,6 +104,7 @@ server {
     proxy_cache site;
     proxy_cache_valid 200 ${cache_valid};
     proxy_cache_valid 403 404 10s;
+    proxy_no_cache $website_skip_cache;
     proxy_cache_revalidate on;
     proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
     proxy_cache_background_update on;

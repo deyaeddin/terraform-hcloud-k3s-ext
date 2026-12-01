@@ -304,7 +304,7 @@ variable "website_spa" {
 }
 
 variable "app_buckets" {
-  description = "Private buckets for apps, keyed by bucket name. Each gets a Secret <bucket>-s3 with the app key in namespace (default: default_namespace; any other namespace must not exist yet, because Terraform creates it and deletes it on destroy). All app buckets share the one app key, so namespaces don't isolate them from each other. cors_origins lets browsers upload from those origins; unfinished multipart uploads are deleted after abort_uploads_days"
+  description = "Private buckets for apps, keyed by bucket name. Each gets a Secret <bucket>-s3 with the app key in namespace (default: default_namespace; any other namespace must not exist yet: Terraform creates it, and deletes it with everything in it once no app bucket uses it). All app buckets share the one app key, so namespaces don't isolate them from each other. cors_origins lets browsers upload from those origins; unfinished multipart uploads are deleted after abort_uploads_days"
   type = map(object({
     namespace          = optional(string)
     cors_origins       = optional(list(string), [])
@@ -327,6 +327,11 @@ variable "app_buckets" {
       !contains(["default", "kube-system", "kube-public", "kube-node-lease", "cert-manager", "external-dns"], coalesce(b.namespace, "unset"))
     ])
     error_message = "An app bucket's namespace is created and deleted by Terraform, so it can't be default, a kube-* namespace, cert-manager or external-dns."
+  }
+
+  validation {
+    condition     = alltrue([for b in values(var.app_buckets) : can(regex("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$", coalesce(b.namespace, "ok")))])
+    error_message = "An app bucket's namespace must be a valid Kubernetes namespace name: up to 63 lowercase letters, digits and hyphens, starting and ending with a letter or digit."
   }
 }
 

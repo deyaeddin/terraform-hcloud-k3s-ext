@@ -43,7 +43,7 @@ resource "terraform_data" "object_storage_checks" {
       error_message = "website_bucket is served by the default backend, so it needs enable_apps = true."
     }
     precondition {
-      condition     = !contains(keys(var.app_buckets), coalesce(var.website_bucket, "unset"))
+      condition     = !contains(keys(var.app_buckets), coalesce(var.website_bucket, "-"))
       error_message = "A bucket can't be both website_bucket and an app bucket."
     }
   }
