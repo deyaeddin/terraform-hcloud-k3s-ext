@@ -50,3 +50,15 @@ spec:
         load-balancer.hetzner.cloud/use-private-ip: "true"
         load-balancer.hetzner.cloud/disable-private-ingress: "true"
         load-balancer.hetzner.cloud/ipv6-disabled: "true"
+%{ if lb_proxy_protocol ~}
+        load-balancer.hetzner.cloud/uses-proxyprotocol: "true"
+    # Read the client address from the PROXY header, only on connections from these ranges.
+    # Connections without the header (e.g. from inside the cluster) are still accepted.
+    ports:
+      web:
+        proxyProtocol:
+          trustedIPs: ${jsonencode(proxy_protocol_trusted_ips)}
+      websecure:
+        proxyProtocol:
+          trustedIPs: ${jsonencode(proxy_protocol_trusted_ips)}
+%{ endif ~}
