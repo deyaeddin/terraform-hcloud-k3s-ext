@@ -112,7 +112,10 @@ site "http://$web/docs/" >/dev/null
 docker stop "$name-bucket" >/dev/null
 sleep 3 # longer than this test's 2-second cache lifetime
 expect "during an outage, cached pages are still served" "docs" "$(site "http://$web/docs/")"
-expect "... marked STALE" "STALE" "$(header X-Cache-Status "http://$web/docs/")"
+# Both values mean the cached copy was served: a background update may be in flight against the dead bucket.
+outage_status="$(header X-Cache-Status "http://$web/docs/")"
+case "$outage_status" in STALE | UPDATING) outage_status="STALE or UPDATING" ;; esac
+expect "... marked STALE or UPDATING" "STALE or UPDATING" "$outage_status"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed. Proxy log:"
