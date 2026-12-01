@@ -112,6 +112,12 @@ variable "lb_hcloud_protocol" {
   type        = string
 }
 
+variable "lb_hcloud_proxy_protocol" {
+  description = "Send the PROXY protocol from the Hetzner load balancer to Traefik"
+  type        = bool
+  default     = false
+}
+
 variable "cleanup_on_destroy" {
   description = "On destroy, delete the load balancers and volumes created by Kubernetes"
   type        = bool

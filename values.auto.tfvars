@@ -79,3 +79,4 @@ default_namespace        = "apps"
 # lb_hcloud_name         = "my-cluster-lb" // defaults to <cluster_name>-lb
 # lb_hcloud_location     = "hel1"          // defaults to hcloud_location
 lb_hcloud_protocol = "tcp"
+# lb_hcloud_proxy_protocol = true // let apps see visitors' IP addresses instead of the load balancer's
