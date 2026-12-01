@@ -143,9 +143,9 @@ This applies when `website_bucket` is set. With `website_bucket = null`, the dep
   - The bucket answers anonymous requests for missing keys with 403 (listing is not allowed), so 403 is treated like 404.
 - **Requests:**
   - Only `GET` and `HEAD` are allowed.
-  - The query string is removed before the request reaches the bucket and is not part of the cache key (`proxy_cache_key $uri`). This stops S3 sub-resource requests (`?acl`, `?list-type=2`, `?uploads`, …) through the domain. It also stops cache-busting floods that would push the nodes' IPs into the 750 requests/s limit.
+  - The query string is removed before the request reaches the bucket and is not part of the cache key (`proxy_cache_key $uri`). This stops S3 sub-resource requests (`?acl`, `?list-type=2`, `?uploads`, …) through the domain. It also stops query strings from skipping the cache. Random paths still reach the bucket (one to three requests each), and cached pages keep being served if the bucket throttles requests.
 - **Caching:**
-  - The cache is on an `emptyDir` with `sizeLimit: 1Gi`, using `proxy_cache_path … max_size=800m inactive=7d use_temp_path=off`. The cache stays under the limit, so the pod is not evicted.
+  - The cache is on an `emptyDir` with `sizeLimit: 2Gi`, using `proxy_cache_path … max_size=800m inactive=7d use_temp_path=off`. nginx writes a response fully into the cache before `max_size` applies, so files of 100 MB or more are not cached (`proxy_no_cache` on a `Content-Length` of 9 or more digits). The cache then always has headroom under the limit, so the pod is not evicted.
   - `proxy_cache_valid 200 1m`, then `proxy_cache_revalidate on`: a conditional GET, which gets a 304 when the file hasn't changed.
   - `proxy_cache_background_update on` and `proxy_cache_lock on`: visitors don't wait for revalidation, and one request per file goes to the bucket at a time.
   - Objects uploaded with their own `Cache-Control` keep it, because nginx honours upstream headers.
@@ -159,7 +159,7 @@ This applies when `website_bucket` is set. With `website_bucket = null`, the dep
   - `proxy_http_version 1.1` and an empty `Connection` header.
   - `proxy_ssl_server_name on`, `proxy_ssl_verify on`, `proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt`, `proxy_ssl_session_reuse on`.
   - `Host` is set to the bucket host.
-  - `proxy_set_header Accept-Encoding ""`, so the cache stores objects as uploaded.
+  - `proxy_pass_request_headers off`, so visitors' request headers never reach the bucket (only `Host` and nginx's own cache revalidation headers do), and the cache stores objects as uploaded.
 - **Responses:**
   - Hide `x-amz-request-id`, `x-amz-id-2`, `x-amz-version-id` and `x-rgw-object-type` with `proxy_hide_header`. nginx cannot hide headers by prefix, so `x-amz-meta-*` metadata set at upload reaches visitors; the README says not to put private data in object metadata on the website bucket.
   - `gzip on; gzip_proxied any;` for text types.
@@ -177,7 +177,7 @@ This applies when `website_bucket` is set. With `website_bucket = null`, the dep
   - The image's envsubst only replaces variables that are defined in the environment.
 - **Rollout:** a pod template annotation `checksum/config = sha256(rendered config)` rolls the pods when the config changes.
 - **Replicas and placement:** 2 replicas, a preferred pod anti-affinity on `kubernetes.io/hostname`, and `RollingUpdate` with `maxUnavailable: 0` and `maxSurge: 1`.
-- **Volumes:** an `emptyDir` at `/var/cache/nginx/site` with `sizeLimit: 1Gi`.
+- **Volumes:** an `emptyDir` at `/var/cache/nginx/site` with `sizeLimit: 2Gi`.
 - **Ports:** container port `health` 8081, used by the probes.
 - **Resources:** memory limit 128Mi (from 64Mi); requests unchanged.
 - **Image:** same image and security context (non-root, all capabilities dropped, `RuntimeDefault` seccomp).
@@ -187,7 +187,7 @@ This applies when `website_bucket` is set. With `website_bucket = null`, the dep
 
 - Use `aws s3 sync ./public s3://<website_bucket> --endpoint-url https://<location>.your-objectstorage.com` with the admin key.
 - Output `website_upload_command` prints this command for the configured bucket.
-- The README suggests `--cache-control "public, max-age=31536000, immutable"` for fingerprinted assets.
+- The README suggests syncing the fingerprinted `assets/` folder first with `--cache-control "public, max-age=31536000, immutable"`, then everything else without it.
 
 ## 4. Secrets for pods (`modules/apps/object-storage-secrets`)
 

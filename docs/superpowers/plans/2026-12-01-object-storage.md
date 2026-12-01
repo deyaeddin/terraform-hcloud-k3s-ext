@@ -2300,7 +2300,7 @@ This task needs the user. It can't run in a subagent.
 
 - [ ] **Step 3: Website through the real domain**
 
-  1. Publish the Task 3 fixtures: `aws s3 sync modules/apps/default-backend/tests/proxy/site s3://<site bucket> --endpoint-url https://hel1.your-objectstorage.com --region hel1` (admin key in `AWS_*`).
+  1. Publish the Task 3 fixtures with the real `terraform output -raw website_upload_command`, pointed at the fixtures folder (`modules/apps/default-backend/tests/proxy/site` instead of `./public`), with the admin key in `AWS_*` and AWS CLI v2.23 or newer. If Hetzner rejects the CLI's default checksums, record it and add `AWS_REQUEST_CHECKSUM_CALCULATION=when_required` to the README publishing bullet.
   2. Wait for `kubectl -n apps rollout status deployment/default-backend`.
   3. Check with `curl -s https://<default_domain>/…`:
      - `/` → `home`; `/docs/` → `docs`; `/about` → `about`;
@@ -2338,7 +2338,7 @@ This task needs the user. It can't run in a subagent.
           - { port: 53, protocol: TCP }
   ```
 
-  Expected: body `docs`, `X-Cache-Status: STALE`, and the pods stay Ready. Then run `kubectl -n apps delete networkpolicy test-block-bucket`.
+  Expected: body `docs`, `X-Cache-Status: STALE` or `UPDATING`, and the pods stay Ready. Then run `kubectl -n apps delete networkpolicy test-block-bucket`.
 
 - [ ] **Step 5: App key, from inside the cluster**
 
@@ -2348,6 +2348,7 @@ This task needs the user. It can't run in a subagent.
      - `aws s3 cp /etc/hostname s3://$S3_BUCKET/t.txt`, `aws s3 ls s3://$S3_BUCKET/`, `aws s3 rm s3://$S3_BUCKET/t.txt` → all succeed.
      - `aws s3 cp /etc/hostname s3://<site bucket>/x.txt` → `AccessDenied`.
      - `aws s3api put-bucket-policy --bucket $S3_BUCKET --policy '{"Version":"2012-10-17","Statement":[]}'` → `AccessDenied`.
+     - Public-object check: `aws s3 cp /etc/hostname s3://$S3_BUCKET/p.txt --acl public-read` with the app key, then from the laptop `curl -s -o /dev/null -w '%{http_code}' https://<uploads bucket>.hel1.your-objectstorage.com/p.txt` → expected 403. If it is 200, the app key can publish objects: add a Deny statement for the app principal on `s3:PutObject` with `StringEquals` on `s3:x-amz-acl` = `public-read`, `public-read-write`, `authenticated-read`, plus `Null` conditions on `s3:x-amz-grant-read` / `s3:x-amz-grant-full-control` = false, with a module test, apply, confirm Hetzner accepts it and the check now returns 403.
      - Presigned multipart upload. Run with `kubectl exec -i … python -` and this script:
 
        ```python
@@ -2376,7 +2377,7 @@ This task needs the user. It can't run in a subagent.
 
 - [ ] **Step 7: Destroy**
 
-  1. Put one file in the uploads bucket.
+  1. Put one file in the uploads bucket with the APP key, from a test pod (start the Step 5 pod again if it is gone, and delete it afterwards), so the destroy proves the admin key can delete objects owned by the other project.
   2. Run `terraform destroy` with both var files. Expected: it stops with an error at the non-empty bucket.
   3. Apply with `-var object_storage_force_destroy=true`, then destroy again. Expected: everything is gone.
   4. Run `aws s3api list-buckets --endpoint-url https://hel1.your-objectstorage.com --region hel1` with the admin key. Expected: neither test bucket is listed, so billing stops if they were the only buckets.
@@ -2394,7 +2395,7 @@ git commit -m "test: record real-bucket results for Object Storage" -m "Co-Autho
 
 ### Task 8: Pull request (and a release only if the user asks)
 
-- [ ] **Step 1:** Run `make fmt`, `make tf-test` and `make proxy-test`. All must pass.
+- [ ] **Step 1:** Run `make fmt`, `make tf-test` and `make proxy-test`. All must pass. Run `make tf-test` once under Terraform 1.8.5 in a throwaway worktree (e.g. `git worktree add /tmp/k3s-ext-tf18 HEAD`, then `docker run --rm -v /tmp/k3s-ext-tf18:/w -w /w --entrypoint sh hashicorp/terraform:1.8.5 -c 'terraform init -backend=false -input=false >/dev/null && terraform test'` plus the module dirs), then remove the worktree.
 - [ ] **Step 2:** With the user's OK, push `feat/object-storage` and open a PR against `main`. The description should give a summary, the test results from Task 7, and the cost note. It ends with the line `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 - [ ] **Step 3:** Features land on `main` without a version tag unless the user asks. If they ask for `v0.3.0-rc.1`, follow the repository's release flow:
   1. a `chore: release v0.3.0-rc.1` commit in a PR;
