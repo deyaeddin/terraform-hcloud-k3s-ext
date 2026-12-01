@@ -230,3 +230,9 @@ variable "lb_hcloud_protocol" {
   description = "Protocol of the Hetzner load balancer services (tcp, http or https)"
   default     = "tcp"
 }
+
+variable "lb_hcloud_proxy_protocol" {
+  description = "Send the PROXY protocol from the Hetzner load balancer to Traefik, so apps see each visitor's IP address instead of the load balancer's. Traefik trusts the header only from the private network and the pod network"
+  type        = bool
+  default     = false
+}

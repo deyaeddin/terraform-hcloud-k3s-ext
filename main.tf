@@ -36,6 +36,7 @@ module "hcloud" {
   lb_hcloud_name                 = local.lb_name
   lb_hcloud_location             = local.lb_location
   lb_hcloud_protocol             = var.lb_hcloud_protocol
+  lb_hcloud_proxy_protocol       = var.lb_hcloud_proxy_protocol
   cleanup_on_destroy             = var.cleanup_on_destroy
 }
 
