@@ -41,6 +41,7 @@ Checked on 2026-12-01:
 | How apps store user uploads | Browsers upload straight to a private bucket through presigned multipart URLs; the app only signs | Mounting the bucket with csi-s3 or geesefs: uploads would pass through Traefik, whose v3 default `readTimeout` of 60 s ends uploads that take longer; mounts need privileged pods and `/dev/fuse`, buffer whole files on the node, and clash with the Ubuntu 26.04 AppArmor issue |
 | Terraform provider | `aminueza/minio` `~> 3.48` with `s3_compat_mode = true`, as Hetzner's own guide does; it has CORS, lifecycle (with abort of incomplete multipart uploads) and bucket policy resources | `hcloud` (no support); `hashicorp/aws` (no reports of it working with Hetzner); an aws CLI script run by Terraform (no drift detection, adds a local tool) |
 | Key for pods | A separate app key from a second, empty Hetzner project; each app bucket's policy allows it only object operations on that bucket | One key for everything: a compromised app could delete the website or make private buckets public |
+| Keeping apps apart | Optional `access_key` per app bucket: another key from the same second project, which only that bucket's policy allows. Buckets without one share the app key | One shared app key only: any pod that can read one app bucket's Secret can use every app bucket |
 
 ## Architecture
 
@@ -70,10 +71,11 @@ New root variables. All are optional.
 | `object_storage_secret_key` | `string`, sensitive | `null` | |
 | `object_storage_app_access_key` | `string` | `null` | App key, created in a second, empty Hetzner project. Goes into the Secrets |
 | `object_storage_app_secret_key` | `string`, sensitive | `null` | |
-| `object_storage_app_project_id` | `string` | `null` | ID of the app key's project (from the Console URL `console.hetzner.com/projects/<id>/…`). Digits only |
+| `object_storage_app_project_id` | `string` | `null` | ID of the app keys' project (from the Console URL `console.hetzner.com/projects/<id>/…`). Digits only |
 | `website_bucket` | `string` | `null` | `null` keeps today's default backend |
 | `website_spa` | `bool` | `false` | Missing paths serve `/index.html` with status 200 (single-page apps) |
-| `app_buckets` | `map(object({ namespace = optional(string), cors_origins = optional(list(string), []), abort_uploads_days = optional(number, 3) }))` | `{}` | Key = bucket name. `namespace` defaults to `default_namespace` |
+| `app_buckets` | `map(object({ namespace = optional(string), access_key = optional(string), cors_origins = optional(list(string), []), abort_uploads_days = optional(number, 3) }))` | `{}` | Key = bucket name. `namespace` defaults to `default_namespace`. `access_key` gives the bucket its own key from the second project |
+| `app_bucket_secret_keys` | `map(string)`, sensitive | `{}` | Secret key of each bucket that sets `access_key`, keyed by bucket name |
 | `object_storage_force_destroy` | `bool` | `false` | Allows `destroy` to delete buckets that still hold files |
 
 **Access key IDs are not marked sensitive.** They are identifiers, not secrets, and keeping them visible means plans show bucket policy diffs. Secret keys are sensitive.
@@ -85,7 +87,9 @@ New root variables. All are optional.
 
 **Cross-variable checks** are `precondition`s, because the module's minimum is Terraform 1.8 and cross-variable `validation` needs 1.9. They sit on a root `terraform_data "object_storage_checks"` with `count = local.object_storage_enabled ? 1 : 0`, so there is no new resource in state while the feature is off. `module "object_storage"` has `depends_on` on it, so a failed check stops the plan before any bucket is planned:
 - Any bucket requires `object_storage_access_key` and `object_storage_secret_key`.
-- Any app bucket requires the three `object_storage_app_*` inputs.
+- Any app bucket requires `object_storage_app_project_id`.
+- An app bucket without `access_key` requires `object_storage_app_access_key` and `object_storage_app_secret_key`.
+- An app bucket with `access_key` requires its secret key in `app_bucket_secret_keys`, and every key of `app_bucket_secret_keys` must be an app bucket with `access_key`.
 - `website_bucket` requires `enable_apps = true`.
 - `website_bucket` must not also be a key of `app_buckets`.
 - The effective location is one of the three Object Storage locations.
@@ -121,7 +125,7 @@ The module is called with `count = local.object_storage_enabled ? 1 : 0`, where 
 | `minio_s3_bucket_lifecycle` | abort incomplete multipart uploads after 3 days | after `abort_uploads_days` |
 
 - **Policy text:** built with `jsonencode`, not `minio_iam_policy_document`. That data source has a reported problem with non-`*` principals ([aminueza/terraform-provider-minio#657](https://github.com/aminueza/terraform-provider-minio/issues/657)).
-- **App principal:** `arn:aws:iam:::user/p${app_project_id}:${app_access_key}`.
+- **App principal:** `arn:aws:iam:::user/p${app_project_id}:${app_access_key}`, where the access key is the bucket's own `access_key` if it has one, and the shared app key otherwise. A bucket's policy names only that one principal.
 - **Admin key:** keeps full access to every bucket, because it is in the same project. The app key has no access to the website bucket and cannot change policies, CORS, lifecycle rules or buckets.
 
 ### Destroy
